@@ -1,4 +1,4 @@
-"""Command line for the hub: aisdlc deploy, aisdlc doctor, aisdlc catalog."""
+"""Command line for the hub: aisdlc deploy, aisdlc doctor, aisdlc sync, aisdlc catalog."""
 import argparse
 import json
 import sys
@@ -8,6 +8,7 @@ from pathlib import Path
 from ruamel.yaml import YAML
 
 from . import clashes, programs
+from . import sync as vendors
 from .hub import HUB, HubError, Item, load_mine, load_packs
 from .target import HARNESSES, Target, is_git_repo
 
@@ -222,12 +223,67 @@ def catalog(args: argparse.Namespace) -> None:
         if not found["skills"]:
             raise HubError(f"{pack.name} installed no skills. Check its path in catalog.yaml.")
     if args.update:
-        file.write_text(json.dumps(contents, indent=2) + "\n", encoding="utf-8")
+        save_contents(contents)
         print(f"Updated {file.name}.")
     elif not file.exists() or json.loads(file.read_text(encoding="utf-8")) != contents:
         raise HubError(f"{file.name} does not match what the packs install. Run: aisdlc catalog --update")
     else:
         print("The catalog is correct.")
+
+
+def save_contents(contents: dict) -> None:
+    (HUB / "catalog.contents.json").write_text(json.dumps(contents, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def sync(args: argparse.Namespace) -> None:
+    packs = load_packs()
+    print(f"Checking {len(packs)} vendor packs ...", flush=True)
+    updates, problems = [], []
+    for pack in packs:
+        try:
+            update = vendors.find_update(pack)
+        except HubError as error:
+            problems.append(f"{pack.name}: {error}")
+            print(f"  {pack.name:<24} {pack.version:<12} problem: {error}")
+            continue
+        if update:
+            updates.append(update)
+        news = f"-> {update.new.version} ({count(len(update.files), 'file')} changed)" if update else "up to date"
+        print(f"  {pack.name:<24} {pack.version:<12} {news}")
+    apply = bool(updates) and (args.yes or sys.stdin.isatty() and yes_or_no("\nMove the catalog to these versions? [Y/n] "))
+
+    if apply:
+        print("\nInstalling the new versions into a temporary folder ...", flush=True)
+        done = []
+        for update in updates:
+            try:
+                found = read_contents([update.new], args.verbose)[update.new.id]
+                if not found["skills"]:
+                    raise HubError("the new version installs no skills. Its folders may have moved")
+            except HubError as error:
+                problems.append(f"{update.old.name} {update.new.version}: {error}")
+                print(f"  {update.old.name}: left at {update.old.version}, {error}")
+                continue
+            update.new.skills, update.new.agents = found["skills"], found["agents"]
+            done.append(update)
+            print("\n".join([f"  {update.old.name} {update.new.version} installs", *(f"    {line}" for line in update.names())]))
+        updates = done
+
+    newest = {update.new.id: update.new for update in updates}
+    after = [newest.get(pack.id, pack) for pack in packs]
+    names = {pack.id: pack.name for pack in packs}
+    same = [f"{kind} `{name}`: {', '.join(names[o] for o in owners)}" for kind, name, owners in clashes.find(after, {}, {})]
+    if apply and updates:
+        file = HUB / "catalog.yaml"
+        file.write_text(vendors.edit_catalog(file.read_text(encoding="utf-8"), updates), encoding="utf-8", newline="\n")
+        save_contents({pack.id: {"ref": pack.ref, "skills": pack.skills, "agents": pack.agents} for pack in after})
+        print(f"\nUpdated catalog.yaml: {count(len(updates), 'pack')}. Review the changes and commit them:")
+        print("\n".join(f"  {update.old.name}: {update.link}" for update in updates))
+        print("Repositories get the new versions the next time you run deploy on them.")
+    if args.report:
+        Path(args.report).write_text(vendors.report(updates, problems, same), encoding="utf-8", newline="\n")
+    if problems:
+        raise SystemExit(1)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -249,6 +305,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("path", help="local path of the repository")
     p.add_argument("--yes", action="store_true", help="install what is missing without asking")
     p.set_defaults(run=doctor)
+
+    p = commands.add_parser("sync", help="find newer versions of the vendor packs and update the catalog")
+    p.add_argument("--yes", action="store_true", help="update the catalog without asking")
+    p.add_argument("--report", metavar="FILE", help="write a summary for reviewers to this Markdown file")
+    p.add_argument("-v", "--verbose", action="store_true", help="show everything APM prints")
+    p.set_defaults(run=sync)
 
     p = commands.add_parser("catalog", help="check that every vendor pack still installs")
     p.add_argument("--update", action="store_true", help="save the list of skills and agents in each pack")

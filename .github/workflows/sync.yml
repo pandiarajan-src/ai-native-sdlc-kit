@@ -1,0 +1,56 @@
+name: Vendor updates
+
+# Every Monday: look for newer vendor versions and open one pull request with them.
+# It needs Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
+on:
+  schedule:
+    - cron: "30 3 * * 1"   # 9:00 in India
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency: vendor-updates
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0   # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install --quiet --editable . pytest
+      - name: Look for newer versions
+        id: sync
+        # A pack with a problem stays at its version. The others still go into the pull request, and the last step fails.
+        continue-on-error: true
+        run: python -m aisdlc.cli sync --yes --report "$RUNNER_TEMP/report.md"
+      - name: Show the report
+        run: cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Test the new versions
+        id: changes
+        run: |
+          if git diff --quiet; then echo "No new versions."; exit 0; fi
+          python -m pytest
+          echo "found=true" >> "$GITHUB_OUTPUT"
+      - name: Open or update the pull request
+        if: steps.changes.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C vendor-updates
+          git commit -am "Update vendor packs"
+          git push --force origin vendor-updates
+          if [ -n "$(gh pr list --head vendor-updates --state open --json number --jq '.[].number')" ]; then
+            gh pr edit vendor-updates --body-file "$RUNNER_TEMP/report.md"
+          else
+            gh pr create --head vendor-updates --title "Update vendor packs" --body-file "$RUNNER_TEMP/report.md"
+          fi
+      - name: Fail when a pack needs a look
+        if: steps.sync.outcome == 'failure'
+        run: exit 1

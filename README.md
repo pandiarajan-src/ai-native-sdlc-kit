@@ -57,7 +57,19 @@ python3 aisdlc.py deploy claude PATH --add openspec --dry-run
 | `my/skills`, `my/agents` | Your own skills and agents |
 | `aisdlc.py`, `aisdlc/` | The launcher and the tool |
 
-To change a vendor version, edit `version` and `ref` in `catalog.yaml`, then run `python3 aisdlc.py catalog --update`.
+## Update the vendor packs
+
+```bash
+python3 aisdlc.py sync
+```
+
+It lists newer versions, tries them in a temporary folder and updates the catalog after you say yes. Then commit the change, and run `deploy` again on each repository that should get it.
+
+On GitHub this runs every Monday and opens a pull request. For that, turn on "Allow GitHub Actions to create and approve pull requests" under Settings > Actions > General.
+
+- **Previews** such as `v2.0.0-beta.1` are never offered.
+- **A tag that moved** to another commit is refused, because the vendor changed something you already approved.
+- **A new version that installs no skills** stays out. The other packs still update.
 
 ## What lands in your repository
 
@@ -72,7 +84,7 @@ Commit all of these. There is nothing to clean up: the download cache `apm_modul
 
 ## Not built yet
 
-`sync` (finds vendor updates) and the offline bundle.
+The offline bundle for restricted networks.
 
 ## Develop
 

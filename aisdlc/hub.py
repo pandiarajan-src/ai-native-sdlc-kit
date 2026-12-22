@@ -27,6 +27,8 @@ class Item:
     ref: str = ""
     version: str = ""
     path: str = ""
+    tag_prefix: str | None = "v"  # what comes before the number in version tags; None when the vendor has no such tags
+    skip_tags: list[str] = field(default_factory=list)  # tags that sync must not offer
     source: Path | None = None  # set for own items only
 
     @property
@@ -42,6 +44,15 @@ class Item:
         return "/".join(filter(None, [repo, self.path])).lower()
 
 
+def _fill_version(value, version: str):
+    """Replace {version} in the needs of a pack, so its program always matches the pack."""
+    if isinstance(value, list):
+        return [_fill_version(v, version) for v in value]
+    if isinstance(value, dict):
+        return {k: _fill_version(v, version) for k, v in value.items()}
+    return value.replace("{version}", version) if isinstance(value, str) else value
+
+
 def load_packs(hub: Path = HUB, check_contents: bool = True) -> list[Item]:
     contents_file = hub / "catalog.contents.json"
     contents = json.loads(contents_file.read_text(encoding="utf-8")) if contents_file.exists() else {}
@@ -50,6 +61,8 @@ def load_packs(hub: Path = HUB, check_contents: bool = True) -> list[Item]:
         found = contents.get(raw["id"], {})
         if check_contents and found.get("ref") != raw["ref"]:
             raise HubError(f"catalog.contents.json is out of date for {raw['id']}. Run: aisdlc catalog --update")
+        raw["version"] = str(raw["version"])  # YAML reads a date as a date
+        raw["needs"] = _fill_version(raw.get("needs", []), raw["version"].removeprefix("v"))
         packs.append(Item(skills=found.get("skills", []), agents=found.get("agents", []), **raw))
     return packs
 

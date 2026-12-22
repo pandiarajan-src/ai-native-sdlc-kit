@@ -1,6 +1,8 @@
 # The vendor packs that `aisdlc deploy` offers. Each one is installed whole.
 # ref is an exact commit, so a vendor cannot change what you approved.
-# After changing a ref or adding a pack, run: python aisdlc.py catalog --update
+# To move to newer versions, run: python aisdlc.py sync
+# After changing a ref by hand or adding a pack, run: python aisdlc.py catalog --update
+# In needs, {version} stands for the version of the pack.
 packs:
   - id: superpowers
     name: Superpowers
@@ -17,7 +19,8 @@ packs:
   - id: anthropic
     name: Anthropic Skills
     git: https://github.com/anthropics/skills.git
-    version: 2026-12-04   # this repo has no version tags
+    version: 2026-12-04
+    tag_prefix: null   # this repo has no version tags, so sync follows its newest commit
     ref: c82f95bc9d46711013adb11f692bcd915f559ce0
 
   - id: ui-ux-pro-max
@@ -37,14 +40,15 @@ packs:
   - id: graphify
     name: Graphify
     git: https://github.com/Graphify-Labs/graphify.git
-    version: v0.9.132     # the v1.0.0 tag is older than this one
+    version: v0.9.132
+    skip_tags: [v1.0.0]   # an old tag from April 2026, not the newest release
     ref: 2229fd5871a460d383406b889fe3ba1f7108a418
     needs:
       - program: graphify
-        version: 0.9.132
+        version: "{version}"
         install:   # the first one available on the machine is used
-          - [uv, tool, install, graphifyy==0.9.132]
-          - [pipx, install, --force, graphifyy==0.9.132]
+          - [uv, tool, install, "graphifyy=={version}"]
+          - [pipx, install, --force, "graphifyy=={version}"]
         how: "install uv first (https://docs.astral.sh/uv/), then run doctor again"
 
   - id: understand-anything
@@ -69,6 +73,7 @@ packs:
     git: https://github.com/pbakaus/impeccable.git
     path: plugin
     version: v4.13.20
+    tag_prefix: skill-v
     ref: d2467a4db581015a38ace64c73ed188ce4e1fd00
 
   - id: openspec
@@ -78,4 +83,4 @@ packs:
     ref: 4f28a56a994ddbcdd647c1639036ab8c8b6d62a6
     needs:
       - {program: node, version: 22.20.0, how: "https://nodejs.org"}
-      - {program: openspec, version: 2.4.2, install: [[npm, install, -g, "@fission-ai/openspec@2.4.2"]]}
+      - {program: openspec, version: "{version}", install: [[npm, install, -g, "@fission-ai/openspec@{version}"]]}
