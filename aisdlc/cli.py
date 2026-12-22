@@ -1,14 +1,13 @@
-"""Command line for the hub: aisdlc deploy, aisdlc catalog."""
+"""Command line for the hub: aisdlc deploy, aisdlc doctor, aisdlc catalog."""
 import argparse
 import json
-import shutil
 import sys
 import tempfile
 from pathlib import Path
 
 from ruamel.yaml import YAML
 
-from . import clashes
+from . import clashes, programs
 from .hub import HUB, HubError, Item, load_mine, load_packs
 from .target import HARNESSES, Target, is_git_repo
 
@@ -116,6 +115,10 @@ def ask_about_leftovers(target: Target, items: list[Item], interactive: bool) ->
     return []
 
 
+def yes_or_no(question: str) -> bool:
+    return input(question).strip().lower() in ("", "y", "yes")
+
+
 def deploy(args: argparse.Namespace) -> None:
     path = Path(args.path).expanduser().resolve()
     if not path.is_dir():
@@ -165,7 +168,7 @@ def deploy(args: argparse.Namespace) -> None:
     if args.dry_run:
         print("Dry run: nothing was changed.")
         return
-    if interactive and input("\nGo ahead? [Y/n] ").strip().lower() not in ("", "y", "yes"):
+    if interactive and not yes_or_no("\nGo ahead? [Y/n] "):
         raise KeyboardInterrupt
 
     print("\nInstalling with Microsoft APM. The first download can take a couple of minutes ...", flush=True)
@@ -173,11 +176,25 @@ def deploy(args: argparse.Namespace) -> None:
     skills = sum(len(item.skills) - len(left_out.get(item.id, ())) for item in chosen)
     print(f"Done: {count(skills, 'skill')} and {count(sum(len(i.agents) for i in chosen), 'agent')} in place."
           " Review the changes and commit them so your team gets them.")
-    missing = [(item, need) for item in chosen for need in item.needs if not shutil.which(need["program"])]
-    if missing:
-        print("\nThese programs are missing on this machine, so some skills will not work yet:")
-        for item, need in missing:
-            print(f"  {need['program']} (for {item.name}): {need['how']}")
+    if any(item.needs for item in chosen):
+        print("\nPrograms these packs need on this machine:")
+        programs.check(chosen, yes_or_no if interactive else None)
+
+
+def doctor(args: argparse.Namespace) -> None:
+    path = Path(args.path).expanduser().resolve()
+    target = Target(path)
+    if not target.manifest.exists():
+        raise HubError(f"There is no apm.yml in {path}, so nothing was deployed there.")
+    items = load_packs()
+    installed = [item for item in items if any(item.id in target.installed([item], harness) for harness in HARNESSES)]
+    if not any(item.needs for item in installed):
+        print("The packs in this repository need no programs.")
+        return
+    print("Programs the packs in this repository need on this machine:")
+    if not programs.check(installed, yes_or_no if sys.stdin.isatty() else None, args.yes):
+        raise SystemExit(1)
+    print("\nEverything is ready.")
 
 
 def read_contents(packs: list[Item], verbose: bool) -> dict:
@@ -227,6 +244,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dry-run", action="store_true", help="show the plan and stop")
     p.add_argument("-v", "--verbose", action="store_true", help="show everything APM prints")
     p.set_defaults(run=deploy)
+
+    p = commands.add_parser("doctor", help="check the programs a repository's packs need, and install what is missing")
+    p.add_argument("path", help="local path of the repository")
+    p.add_argument("--yes", action="store_true", help="install what is missing without asking")
+    p.set_defaults(run=doctor)
 
     p = commands.add_parser("catalog", help="check that every vendor pack still installs")
     p.add_argument("--update", action="store_true", help="save the list of skills and agents in each pack")

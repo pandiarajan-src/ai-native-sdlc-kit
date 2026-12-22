@@ -26,7 +26,7 @@ packs:
     version: v2.15.0
     ref: a38d04c3d5c298c851dbe5e6ee1965ee3de42cb5
     needs:
-      - {program: python3, how: "https://www.python.org/downloads/"}
+      - {program: python3, version: "3.0", how: "https://www.python.org/downloads/"}
 
   - id: ponytail
     name: Ponytail
@@ -40,7 +40,12 @@ packs:
     version: v0.9.132     # the v1.0.0 tag is older than this one
     ref: 2229fd5871a460d383406b889fe3ba1f7108a418
     needs:
-      - {program: graphify, how: "uv tool install graphifyy==0.9.132"}
+      - program: graphify
+        version: 0.9.132
+        install:   # the first one available on the machine is used
+          - [uv, tool, install, graphifyy==0.9.132]
+          - [pipx, install, --force, graphifyy==0.9.132]
+        how: "install uv first (https://docs.astral.sh/uv/), then run doctor again"
 
   - id: understand-anything
     name: Understand-Anything
@@ -49,8 +54,15 @@ packs:
     version: v2.10.6
     ref: 526d0b2a29bb4d63855e4f11e1bb2d9f6d219370
     needs:
-      - {program: node, how: "Node.js 22 or newer, https://nodejs.org"}
-      - {program: pnpm, how: "pnpm 10 or newer, https://pnpm.io/installation"}
+      - {program: node, version: "22.0", how: "https://nodejs.org"}
+      - {program: pnpm, version: "10.0", install: [[npm, install, -g, pnpm@10]], how: "https://pnpm.io/installation"}
+      # Its skills look for the built plugin in this folder.
+      - program: understand-anything-plugin
+        folder: ~/.understand-anything-plugin
+        built: packages/core/dist/index.js
+        steps:
+          - [pnpm, install, --frozen-lockfile]
+          - [pnpm, --filter, "@understand-anything/core", build]
 
   - id: impeccable
     name: Impeccable
@@ -65,4 +77,5 @@ packs:
     version: v2.4.2
     ref: 4f28a56a994ddbcdd647c1639036ab8c8b6d62a6
     needs:
-      - {program: openspec, how: "npm install -g @fission-ai/openspec@2.4.2"}
+      - {program: node, version: 22.20.0, how: "https://nodejs.org"}
+      - {program: openspec, version: 2.4.2, install: [[npm, install, -g, "@fission-ai/openspec@2.4.2"]]}

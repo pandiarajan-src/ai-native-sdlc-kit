@@ -17,9 +17,15 @@ python3 aisdlc.py deploy github-copilot ~/code/payments-api
 py aisdlc.py deploy claude C:\code\payments-api                 # Windows
 ```
 
-Tick what you want, press `A` or Enter to accept, then commit the changes in that repository. Your teammates get the skills with `git pull` and do not need this tool.
+Tick what you want, press `A` or Enter to accept, then commit the changes in that repository. Your teammates get the skills with `git pull`.
 
-Run it again at any time to add or remove packs. What you have now is already ticked. Claude and Copilot each keep their own choice, so changing one leaves the other alone.
+Some packs need a program on each developer's machine, such as `openspec`. `deploy` offers to install what is missing. A teammate who only cloned the repository runs:
+
+```bash
+python3 aisdlc.py doctor ~/code/payments-api
+```
+
+Run `deploy` again at any time to add or remove packs. What you have now is already ticked. Claude and Copilot each keep their own choice, so changing one leaves the other alone.
 
 To undo a deploy, run it again and untick everything, or delete the changes with Git.
 
@@ -30,6 +36,7 @@ To undo a deploy, run it again and untick everything, or delete the changes with
 - **File already in the repository?** It is never overwritten.
 - **Skills left from an earlier run?** It shows them and asks whether to delete them. This happens when a `.gitignore` rule hides `.claude/`, because cleaning with Git skips ignored files.
 - **Harness folder ignored by Git?** It warns you that your team will not get the skills.
+- **Program missing or too old?** It shows the exact command and asks before installing. Node.js, Python and uv you install yourself.
 - **Vendor hooks and servers?** They are not installed. They can run code by themselves, so approve them on purpose with `apm approve`.
 
 ## Without the menu
@@ -65,7 +72,7 @@ Commit all of these. There is nothing to clean up: the download cache `apm_modul
 
 ## Not built yet
 
-`doctor` (installs missing programs such as OpenSpec), `sync` (finds vendor updates) and the offline bundle. Until then, `deploy` lists the programs you are missing.
+`sync` (finds vendor updates) and the offline bundle.
 
 ## Develop
 
