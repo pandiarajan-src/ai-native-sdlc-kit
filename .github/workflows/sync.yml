@@ -46,10 +46,11 @@ jobs:
           git switch -C vendor-updates
           git commit -am "Update vendor packs"
           git push --force origin vendor-updates
-          if [ -n "$(gh pr list --head vendor-updates --state open --json number --jq '.[].number')" ]; then
-            gh pr edit vendor-updates --body-file "$RUNNER_TEMP/report.md"
+          number=$(gh pr list --head vendor-updates --base "$GITHUB_REF_NAME" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --body-file "$RUNNER_TEMP/report.md"
           else
-            gh pr create --head vendor-updates --title "Update vendor packs" --body-file "$RUNNER_TEMP/report.md"
+            gh pr create --head vendor-updates --base "$GITHUB_REF_NAME" --title "Update vendor packs" --body-file "$RUNNER_TEMP/report.md"
           fi
       - name: Fail when a pack needs a look
         if: steps.sync.outcome == 'failure'
