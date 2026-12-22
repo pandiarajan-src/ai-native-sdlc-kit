@@ -1,0 +1,249 @@
+"""Command line for the hub: aisdlc deploy, aisdlc catalog."""
+import argparse
+import json
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+from ruamel.yaml import YAML
+
+from . import clashes
+from .hub import HUB, HubError, Item, load_mine, load_packs
+from .target import HARNESSES, Target, is_git_repo
+
+
+def count(number: int, word: str) -> str:
+    return f"{number} {word}{'' if number == 1 else 's'}"
+
+
+def show_menu(items: list[Item], ticked: set[str]) -> None:
+    def line(number: int, item: Item, details: str) -> None:
+        print(f"  {number:>2} [{'x' if item.id in ticked else ' '}] {item.name:<24} {details}")
+
+    print("\nVendor packs (whole repo)")
+    for number, item in enumerate(items, 1):
+        if not item.mine:
+            size = count(len(item.skills), "skill") + (f", {count(len(item.agents), 'agent')}" if item.agents else "")
+            needs = f"   needs: {', '.join(n['program'] for n in item.needs)}" if item.needs else ""
+            line(number, item, f"{str(item.version):<12} {size}{needs}")
+    print("\nMy skills and agents (pick any)")
+    for number, item in enumerate(items, 1):
+        if item.mine:
+            line(number, item, "skill" if item.skills else "agent")
+    if not any(item.mine for item in items):
+        print("  None yet. Add them under my/skills and my/agents in the hub.")
+
+
+def parse_numbers(text: str, highest: int) -> set[int]:
+    numbers: set[int] = set()
+    for part in text.replace(",", " ").split():
+        first, _, last = part.partition("-")
+        chosen = range(int(first), int(last or first) + 1)
+        if not chosen or chosen[0] < 1 or chosen[-1] > highest:
+            raise ValueError(part)
+        numbers.update(chosen)
+    return numbers
+
+
+def pick(items: list[Item], ticked: set[str]) -> set[str]:
+    ticked = set(ticked)
+    while True:
+        show_menu(items, ticked)
+        answer = input("\nType numbers to tick or untick (like 1 3 5-7), q to quit or (A to accept or Enter) to continue: ").strip().lower()
+        if answer in ("q", "quit"):
+            raise KeyboardInterrupt
+        if answer in ("", "a", "accept"):
+            return ticked
+        try:
+            ticked ^= {items[number - 1].id for number in parse_numbers(answer, len(items))}
+        except ValueError:
+            print(f"Please type numbers from 1 to {len(items)}, A or q.")
+
+
+def select_by_id(items: list[Item], ticked: set[str], add: list[str], remove: list[str]) -> set[str]:
+    known = {item.id for item in items}
+    for wanted in [*add, *remove]:
+        if wanted not in known:
+            raise HubError(f"'{wanted}' is not in the hub. Choose from: {', '.join(sorted(known))}")
+    return (ticked | set(add)) - set(remove)
+
+
+def make_decider(items: list[Item], keep: dict[str, str], remembered: dict[str, str], interactive: bool):
+    names = {item.id: item.name if not item.mine else "My skills and agents" for item in items}
+    names[clashes.REPO] = "the one already in this repo"
+    by_id = {item.id: item for item in items}
+
+    def decide(kind: str, name: str, owners: list[str]) -> str:
+        print(f"\nWarning: the {kind} \"{name}\" is in: {', '.join(names[o] for o in owners)}.")
+        # Files already in the repo are never overwritten, so they are the only thing to keep.
+        options = [clashes.REPO] if clashes.REPO in owners else owners
+        for source, note in ((keep.get(name), "as you asked"), (remembered.get(f"{kind}:{name}"), "your earlier choice")):
+            if source in options:
+                print(f"Keeping {names[source]} ({note}).")
+                return source
+        if not interactive:
+            raise HubError(f"Nothing was installed. Say which one to keep, for example: --keep {name}={options[0]}")
+        for number, owner in enumerate(options, 1):
+            lost = [by_id[o].name for o in owners if o not in (owner, clashes.REPO) and kind == "agent" and not by_id[o].mine]
+            print(f"  {number}  Keep {names[owner]}" + (f" (leaves out all of {', '.join(lost)})" if lost else ""))
+        print("  q  Cancel, install nothing")
+        while True:
+            answer = input("Which one? ").strip().lower()
+            if answer == "q":
+                raise KeyboardInterrupt
+            if answer.isdigit() and 1 <= int(answer) <= len(options):
+                return options[int(answer) - 1]
+
+    return decide
+
+
+def ask_about_leftovers(target: Target, items: list[Item], interactive: bool) -> list[Path]:
+    """Return the leftovers the user wants deleted."""
+    found = target.leftovers(items)
+    if not found:
+        return []
+    folders = sorted({p.parent.relative_to(target.path).as_posix() for p in found})
+    names = ", ".join(p.name for p in found[:5]) + (", ..." if len(found) > 5 else "")
+    print(f"\nWarning: {len(found)} of the hub's skills or agents are already in {', '.join(folders)},"
+          f" but not recorded in apm.lock.yaml:\n  {names}")
+    print("They are probably left from an earlier run. Git does not track them, so cleaning with Git can miss them.")
+    if not interactive:
+        print("Left as they are. Run without --add, --remove and --yes to be asked about deleting them.")
+        return []
+    if input("Delete them? Edits you made to them would be lost. [y/N] ").strip().lower() in ("y", "yes"):
+        return found
+    return []
+
+
+def deploy(args: argparse.Namespace) -> None:
+    path = Path(args.path).expanduser().resolve()
+    if not path.is_dir():
+        raise HubError(f"There is no folder at {path}.")
+    if path == HUB or HUB in path.parents:
+        raise HubError("That folder is the hub itself. Give the path of the repository to deploy into.")
+    if not is_git_repo(path):
+        print(f"Warning: {path} is not a git repository. Continuing anyway.")
+
+    interactive = sys.stdin.isatty() and not (args.add or args.remove or args.yes)
+    keep = dict(pair.partition("=")[::2] for pair in args.keep)
+    items = load_packs() + load_mine()
+    target = Target(path)
+    before = target.installed(items, args.harness)
+    if interactive:
+        ticked = pick(items, before)
+    else:
+        ticked = select_by_id(items, before, args.add, args.remove)
+
+    delete = ask_about_leftovers(target, items, interactive and not args.dry_run)
+    wanted = [item for item in items if item.id in ticked]
+    existing = target.existing_names(args.harness, items, delete)
+    chosen, left_out, choices = clashes.resolve(
+        wanted, existing, make_decider(items, keep, target.load_choices().get(args.harness, {}), interactive))
+    if not chosen and not before and not delete:
+        print("Nothing selected, so nothing to do.")
+        return
+
+    after = {item.id for item in chosen}
+    print(f"\nPlan for {path} ({args.harness})")
+    for item in items:
+        if item.id in after:
+            skipped = f", without {', '.join(sorted(left_out[item.id]))}" if item.id in left_out else ""
+            print(f"  {'keep   ' if item.id in before else 'install'} {item.name}{skipped}")
+        elif item.id in before:
+            print(f"  remove  {item.name}")
+        elif item.id in ticked:
+            print(f"  skip    {item.name} (name clash)")
+    if delete:
+        print(f"  delete  {len(delete)} left from an earlier run")
+    for other in HARNESSES:
+        names = [item.name for item in items if item.id in target.installed([item], other)]
+        if other != args.harness and names:
+            print(f"Not touched, installed for {other}: {', '.join(names)}")
+    if hidden := target.ignored_by_git(args.harness):
+        print(f"Warning: a Git ignore rule hides {' and '.join(hidden)}. Your team will not get what is installed there.")
+    if args.dry_run:
+        print("Dry run: nothing was changed.")
+        return
+    if interactive and input("\nGo ahead? [Y/n] ").strip().lower() not in ("", "y", "yes"):
+        raise KeyboardInterrupt
+
+    print("\nInstalling with Microsoft APM. The first download can take a couple of minutes ...", flush=True)
+    target.deploy(args.harness, items, chosen, left_out, choices, args.verbose, delete)
+    skills = sum(len(item.skills) - len(left_out.get(item.id, ())) for item in chosen)
+    print(f"Done: {count(skills, 'skill')} and {count(sum(len(i.agents) for i in chosen), 'agent')} in place."
+          " Review the changes and commit them so your team gets them.")
+    missing = [(item, need) for item in chosen for need in item.needs if not shutil.which(need["program"])]
+    if missing:
+        print("\nThese programs are missing on this machine, so some skills will not work yet:")
+        for item, need in missing:
+            print(f"  {need['program']} (for {item.name}): {need['how']}")
+
+
+def read_contents(packs: list[Item], verbose: bool) -> dict:
+    """Install every pack into a temporary folder and list what arrives."""
+    with tempfile.TemporaryDirectory() as tmp:
+        target = Target(Path(tmp))
+        target.deploy("claude", packs, packs, {}, {}, verbose)
+        lock = YAML(typ="safe").load((target.path / "apm.lock.yaml").read_text(encoding="utf-8"))
+    contents = {pack.id: {"ref": pack.ref, "skills": set(), "agents": set()} for pack in packs}
+    owners = {pack.owner: pack.id for pack in packs}
+    for deployed in lock["deployments"]:
+        _, kind, name, *_ = deployed["value"].split("/")
+        contents[owners[deployed["active_owner"].lower()]][kind].add(name.removesuffix(".md") if kind == "agents" else name)
+    return {pack: {"ref": c["ref"], "skills": sorted(c["skills"]), "agents": sorted(c["agents"])} for pack, c in contents.items()}
+
+
+def catalog(args: argparse.Namespace) -> None:
+    packs = load_packs(check_contents=False)
+    print(f"Installing {len(packs)} packs into a temporary folder ...", flush=True)
+    contents = read_contents(packs, args.verbose)
+    file = HUB / "catalog.contents.json"
+    for pack in packs:
+        found = contents[pack.id]
+        print(f"  {pack.name:<24} {len(found['skills']):>3} skills {len(found['agents']):>3} agents")
+        if not found["skills"]:
+            raise HubError(f"{pack.name} installed no skills. Check its path in catalog.yaml.")
+    if args.update:
+        file.write_text(json.dumps(contents, indent=2) + "\n", encoding="utf-8")
+        print(f"Updated {file.name}.")
+    elif not file.exists() or json.loads(file.read_text(encoding="utf-8")) != contents:
+        raise HubError(f"{file.name} does not match what the packs install. Run: aisdlc catalog --update")
+    else:
+        print("The catalog is correct.")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="aisdlc", description="Deploy AI skills and agents into a repository.")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    p = commands.add_parser("deploy", help="choose skills and agents and install them into a repository")
+    p.add_argument("harness", choices=sorted(HARNESSES))
+    p.add_argument("path", help="local path of the repository")
+    p.add_argument("--add", action="append", default=[], metavar="ID", help="install this without the menu (repeatable)")
+    p.add_argument("--remove", action="append", default=[], metavar="ID", help="remove this without the menu (repeatable)")
+    p.add_argument("--keep", action="append", default=[], metavar="NAME=ID", help="settle a name clash (ID can be 'repo')")
+    p.add_argument("--yes", action="store_true", help="no questions: reinstall what is already selected")
+    p.add_argument("--dry-run", action="store_true", help="show the plan and stop")
+    p.add_argument("-v", "--verbose", action="store_true", help="show everything APM prints")
+    p.set_defaults(run=deploy)
+
+    p = commands.add_parser("catalog", help="check that every vendor pack still installs")
+    p.add_argument("--update", action="store_true", help="save the list of skills and agents in each pack")
+    p.add_argument("-v", "--verbose", action="store_true", help="show everything APM prints")
+    p.set_defaults(run=catalog)
+
+    args = parser.parse_args(argv)
+    try:
+        args.run(args)
+    except HubError as error:
+        print(f"\nError: {error}", file=sys.stderr)
+        return 1
+    except (KeyboardInterrupt, EOFError):
+        print("\nCancelled. Nothing was changed.")
+        return 130
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

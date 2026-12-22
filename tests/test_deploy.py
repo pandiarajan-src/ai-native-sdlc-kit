@@ -1,0 +1,287 @@
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from ruamel.yaml import YAML
+
+from aisdlc import cli, clashes
+from aisdlc.hub import HUB, HubError, Item, load_mine, load_packs
+from aisdlc.target import HARNESSES, Target, run_apm
+
+
+def pack(id, skills, agents=()):
+    return Item(id=id, name=id.title(), skills=list(skills), agents=list(agents), git=f"https://github.com/x/{id}.git", ref="abc")
+
+
+@pytest.fixture
+def hub(tmp_path, monkeypatch):
+    """A hub with two own skills and one own agent, and no vendor packs, so APM works offline."""
+    root = tmp_path / "hub"
+    for name in ("api-review", "notes"):
+        (root / "my/skills" / name).mkdir(parents=True)
+        (root / f"my/skills/{name}/SKILL.md").write_text(f"---\nname: {name}\ndescription: from hub\n---\nhub\n")
+    (root / "my/agents").mkdir()
+    (root / "my/agents/reviewer.md").write_text("---\nname: reviewer\ndescription: from hub\n---\nhub\n")
+    (root / "my/agents/README.md").write_text("# not an agent\n")
+    monkeypatch.setattr(cli, "load_packs", lambda: [])
+    monkeypatch.setattr(cli, "load_mine", lambda: load_mine(root))
+    return root
+
+
+@pytest.fixture
+def repo(tmp_path):
+    path = tmp_path / "Payments API"
+    path.mkdir()
+    subprocess.run(["git", "init", "-q", path], check=True)
+    return path
+
+
+def manifest(repo: Path) -> dict:
+    return YAML(typ="safe").load((repo / "apm.yml").read_text())
+
+
+def answer(monkeypatch, *replies):
+    replies = iter(replies)
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(replies))
+    monkeypatch.setattr(cli.sys.stdin, "isatty", lambda: True, raising=False)
+
+
+# --- catalog ---
+
+def test_catalog_is_consistent():
+    packs = load_packs()
+    assert len(packs) == 9
+    assert all(len(p.ref) == 40 and p.skills for p in packs)
+    assert clashes.find(packs, {}, {}) == []
+
+
+# --- clashes ---
+
+def test_losing_pack_keeps_its_other_skills():
+    a, b = pack("a", ["tdd", "plan"]), pack("b", ["TDD", "ship"])
+    chosen, left_out, choices = clashes.resolve([a, b], {}, lambda *_: "a")
+    assert chosen == [a, b]
+    assert left_out == {"b": {"TDD"}}
+    assert choices == {"skill:tdd": "a"}
+
+
+def test_pack_is_dropped_when_an_agent_or_its_only_skill_loses():
+    a, b, c = pack("a", ["x"], ["rev"]), pack("b", ["y"], ["rev"]), pack("c", ["x"])
+    chosen, _, _ = clashes.resolve([a, b, c], {}, lambda *_: "a")
+    assert chosen == [a]
+
+
+def test_repo_file_cannot_lose():
+    with pytest.raises(HubError):
+        clashes.resolve([pack("a", ["x"])], {"skill": {"x"}}, lambda *_: "a")
+
+
+# --- menu ---
+
+def test_parse_numbers():
+    assert cli.parse_numbers("1, 3 5-7", 9) == {1, 3, 5, 6, 7}
+    for bad in ("0", "10", "3-1", "x", "-2"):
+        with pytest.raises(ValueError):
+            cli.parse_numbers(bad, 9)
+
+
+@pytest.mark.parametrize("key", ["", "a", "A"])
+def test_menu_installs_only_what_is_ticked(hub, repo, monkeypatch, key):
+    answer(monkeypatch, "99", "1", key, "y")
+    assert cli.main(["deploy", "claude", str(repo)]) == 0
+    assert [p.name for p in (repo / ".claude/skills").iterdir()] == ["api-review"]
+    assert not (repo / ".claude/agents").exists()
+
+
+@pytest.mark.parametrize("replies", [("q",), ("1", "", "n")])
+def test_cancel_changes_nothing(hub, repo, monkeypatch, replies):
+    answer(monkeypatch, *replies)
+    assert cli.main(["deploy", "claude", str(repo)]) == 130
+    assert [p.name for p in repo.iterdir()] == [".git"]
+
+
+# --- deploy, with the real APM ---
+
+@pytest.mark.parametrize("harness, skill, agent", [
+    ("claude", ".claude/skills/notes/SKILL.md", ".claude/agents/reviewer.md"),
+    ("github-copilot", ".github/skills/notes/SKILL.md", ".github/agents/reviewer.agent.md"),
+])
+def test_deploy_add_then_remove(hub, repo, harness, skill, agent):
+    assert cli.main(["deploy", harness, str(repo), "--add", "my/skills/notes", "--add", "my/agents/reviewer"]) == 0
+    assert (repo / skill).exists() and (repo / agent).exists()
+    assert manifest(repo)["executables"] == {}
+    assert cli.main(["deploy", harness, str(repo), "--remove", "my/agents/reviewer"]) == 0
+    assert (repo / skill).exists() and not (repo / agent).exists()
+
+
+def test_only_the_chosen_harness_is_written(hub, repo, monkeypatch):
+    monkeypatch.setenv("CLAUDECODE", "1")
+    assert cli.main(["deploy", "github-copilot", str(repo), "--add", "my/skills/notes"]) == 0
+    assert (repo / ".github/skills/notes/SKILL.md").exists()
+    assert not (repo / ".claude").exists()
+
+
+def test_private_copies_are_not_a_clash(hub, repo):
+    own = repo / ".claude/skills/notes/SKILL.md"
+    own.parent.mkdir(parents=True)
+    own.write_text("---\nname: notes\ndescription: private\n---\n")
+    (repo / ".git/info/exclude").write_text("/.claude/skills/notes/\n")
+    assert cli.main(["deploy", "github-copilot", str(repo), "--add", "my/skills/notes"]) == 0
+
+
+def test_both_harnesses_then_hub_update(hub, repo):
+    for harness in HARNESSES:
+        assert cli.main(["deploy", harness, str(repo), "--add", "my/skills/notes"]) == 0
+    (hub / "my/skills/notes/SKILL.md").write_text("---\nname: notes\ndescription: v2\n---\n")
+    assert cli.main(["deploy", "claude", str(repo), "--yes"]) == 0
+    for folder in (".claude", ".github"):
+        assert "v2" in (repo / folder / "skills/notes/SKILL.md").read_text()
+
+
+def skills(repo, folder):
+    return sorted(p.name for p in (repo / folder / "skills").glob("*"))
+
+
+def test_each_harness_has_its_own_choice(hub, repo, capsys):
+    assert cli.main(["deploy", "claude", str(repo), "--add", "my/skills/notes"]) == 0
+    assert cli.main(["deploy", "github-copilot", str(repo), "--add", "my/skills/api-review"]) == 0
+    assert "Not touched, installed for claude: notes" in capsys.readouterr().out
+    assert (skills(repo, ".claude"), skills(repo, ".github")) == (["notes"], ["api-review"])
+    # Removing a shared skill from one harness leaves the other one alone.
+    assert cli.main(["deploy", "claude", str(repo), "--add", "my/skills/api-review"]) == 0
+    assert cli.main(["deploy", "github-copilot", str(repo), "--remove", "my/skills/api-review"]) == 0
+    assert (skills(repo, ".claude"), skills(repo, ".github")) == (["api-review", "notes"], [])
+
+
+def test_manifest_from_the_first_version_still_works(hub, repo):
+    """It had no targets per entry, and Copilot skills were in .agents/skills."""
+    assert cli.main(["deploy", "claude", str(repo), "--add", "my/skills/notes"]) == 0
+    text = (repo / "apm.yml").read_text().replace("      targets:\n        - claude\n", "").replace("  - claude\n", "  - claude\n  - copilot\n")
+    (repo / "apm.yml").write_text(text)
+    assert "targets" not in manifest(repo)["dependencies"]["apm"][0]
+    run_apm(repo, "install", "--no-frozen")
+    assert skills(repo, ".agents") == ["notes"]
+    assert cli.main(["deploy", "github-copilot", str(repo), "--yes"]) == 0
+    assert (skills(repo, ".claude"), skills(repo, ".github"), skills(repo, ".agents")) == (["notes"], ["notes"], [])
+
+
+@pytest.mark.parametrize("reply, left", [("y", []), ("", ["notes"])])
+@pytest.mark.parametrize("harness", HARNESSES)
+def test_leftovers_that_git_hides(hub, repo, monkeypatch, capsys, harness, reply, left):
+    """Git skips ignored files when it cleans, so skills of an earlier run stay behind."""
+    (repo / ".git/info/exclude").write_text(".claude/\n")
+    assert cli.main(["deploy", "claude", str(repo), "--add", "my/skills/notes"]) == 0
+    assert "hides .claude/skills and .claude/agents" in capsys.readouterr().out
+    subprocess.run(["git", "-C", repo, "clean", "-fdq"], check=True)
+    assert skills(repo, ".claude") == ["notes"]
+    answer(monkeypatch, "1", "a", reply, "y")
+    assert cli.main(["deploy", harness, str(repo)]) == 0
+    folder = HARNESSES[harness][1].split("/")[0]
+    assert "api-review" in skills(repo, folder)
+    assert [s for s in skills(repo, ".claude") if s == "notes"] == left
+    assert (repo / ".claude").exists() == bool(left or harness == "claude")
+
+
+def test_leftovers_come_back_when_the_install_fails(hub, repo, monkeypatch):
+    own = repo / ".claude/skills/notes/SKILL.md"
+    own.parent.mkdir(parents=True)
+    own.write_text("---\nname: notes\ndescription: old\n---\n")
+
+    def fail(*_, **__):
+        raise HubError("no network")
+    monkeypatch.setattr("aisdlc.target.run_apm", fail)
+    answer(monkeypatch, "1", "a", "y", "y")
+    assert cli.main(["deploy", "claude", str(repo)]) == 1
+    assert "old" in own.read_text() and not (repo / "apm.yml").exists()
+
+
+def test_skills_the_team_committed_are_not_leftovers(hub, repo):
+    own = repo / ".claude/skills/notes/SKILL.md"
+    own.parent.mkdir(parents=True)
+    own.write_text("---\nname: notes\ndescription: team\n---\n")
+    subprocess.run(["git", "-C", repo, "add", "."], check=True)
+    assert Target(repo).leftovers(load_mine(hub)) == []
+
+
+def test_download_cache_is_deleted_unless_the_repo_uses_apm_itself(hub, repo):
+    command = ["deploy", "claude", str(repo), "--add", "my/skills/notes"]
+    assert cli.main(command) == 0
+    assert not (repo / "apm_modules").exists()
+    package = repo / "packages/ours/.apm/agents"
+    package.mkdir(parents=True)
+    (package / "ours.agent.md").write_text("---\nname: ours\ndescription: x\n---\n")
+    (repo / "packages/ours/apm.yml").write_text("name: ours\nversion: 1.0.0\n")
+    (repo / "apm.yml").write_text((repo / "apm.yml").read_text() + "    - path: ./packages/ours\n")
+    assert cli.main(command) == 0
+    assert (repo / "apm_modules").exists() and (repo / ".claude/agents/ours.md").exists()
+
+
+def test_launcher_runs_from_any_folder(tmp_path):
+    result = subprocess.run([sys.executable, HUB / "aisdlc.py", "deploy", "--help"], cwd=tmp_path, capture_output=True, text=True)
+    assert result.returncode == 0 and "github-copilot" in result.stdout
+
+
+def test_not_a_git_repository_warns_and_continues(hub, tmp_path, capsys):
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    assert cli.main(["deploy", "claude", str(plain), "--add", "my/skills/notes"]) == 0
+    assert "not a git repository" in capsys.readouterr().out
+    assert (plain / ".claude/skills/notes/SKILL.md").exists()
+
+
+def test_file_already_in_repo_is_kept(hub, repo, capsys):
+    own = repo / ".claude/skills/notes/SKILL.md"
+    own.parent.mkdir(parents=True)
+    own.write_text("---\nname: notes\ndescription: team version\n---\n")
+    command = ["deploy", "claude", str(repo), "--add", "my/skills/notes", "--add", "my/skills/api-review"]
+    assert cli.main(command) == 1
+    assert "--keep notes=repo" in capsys.readouterr().err
+    assert not (repo / "apm.yml").exists()
+    assert cli.main([*command, "--keep", "notes=repo"]) == 0
+    assert "team version" in own.read_text()
+    assert (repo / ".claude/skills/api-review/SKILL.md").exists()
+
+
+def test_existing_manifest_is_preserved(hub, repo):
+    (repo / "apm.yml").write_text("# our notes\nname: ours\nversion: 2.0.0\ntarget: copilot\ndependencies:\n  mcp: []\n")
+    assert cli.main(["deploy", "claude", str(repo), "--add", "my/skills/notes"]) == 0
+    data = manifest(repo)
+    assert "# our notes" in (repo / "apm.yml").read_text()
+    assert data["name"] == "ours" and data["targets"] == ["copilot", "claude"] and data["dependencies"]["mcp"] == []
+
+
+def test_failed_install_is_undone(hub, repo, monkeypatch):
+    def fail(*_, **__):
+        raise HubError("no network")
+    monkeypatch.setattr("aisdlc.target.run_apm", fail)
+    assert cli.main(["deploy", "claude", str(repo), "--add", "my/skills/notes"]) == 1
+    assert [p.name for p in repo.iterdir()] == [".git"]
+
+
+def test_dry_run_changes_nothing(hub, repo):
+    assert cli.main(["deploy", "claude", str(repo), "--add", "my/skills/notes", "--dry-run"]) == 0
+    assert [p.name for p in repo.iterdir()] == [".git"]
+
+
+# --- the real vendor packs ---
+
+@pytest.mark.network
+@pytest.mark.parametrize("harness", HARNESSES)
+def test_all_vendor_packs_and_a_clash(hub, repo, monkeypatch, harness):
+    skill = hub / "my/skills/brainstorming/SKILL.md"
+    skill.parent.mkdir()
+    skill.write_text("---\nname: brainstorming\ndescription: mine\n---\nmine\n")
+    monkeypatch.setattr(cli, "load_packs", load_packs)
+    adds = [arg for p in load_packs() for arg in ("--add", p.id)] + ["--add", "my/skills/brainstorming"]
+    command = ["deploy", harness, str(repo), *adds]
+    assert cli.main(command) == 1  # clash, not settled
+    assert cli.main([*command, "--keep", "brainstorming=my/skills/brainstorming"]) == 0
+    _, skills_dir, _, agents_dir, suffix = HARNESSES[harness]
+    assert len(list((repo / skills_dir).glob("*/SKILL.md"))) == 100
+    assert len(list((repo / agents_dir).glob(f"*{suffix}"))) == 17
+    assert "mine" in (repo / skills_dir / "brainstorming/SKILL.md").read_text()
+    # The answer is remembered, and everything still counts as installed.
+    assert cli.main(["deploy", harness, str(repo), "--yes"]) == 0
+    assert len(Target(repo).installed(load_packs(), harness)) == 9
+    assert not (repo / "apm_modules").exists()

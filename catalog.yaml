@@ -1,0 +1,68 @@
+# The vendor packs that `aisdlc deploy` offers. Each one is installed whole.
+# ref is an exact commit, so a vendor cannot change what you approved.
+# After changing a ref or adding a pack, run: python aisdlc.py catalog --update
+packs:
+  - id: superpowers
+    name: Superpowers
+    git: https://github.com/obra/superpowers.git
+    version: v7.1.0
+    ref: 522986dabe61efd8bee711a6ffe30df679cf6195
+
+  - id: mattpocock
+    name: Matt Pocock's Skills
+    git: https://github.com/mattpocock/skills.git
+    version: v1.3.2
+    ref: d1478fcb140db0b93c0c8df17bcfd311844749d0
+
+  - id: anthropic
+    name: Anthropic Skills
+    git: https://github.com/anthropics/skills.git
+    version: 2026-12-04   # this repo has no version tags
+    ref: c82f95bc9d46711013adb11f692bcd915f559ce0
+
+  - id: ui-ux-pro-max
+    name: UI/UX Pro Max
+    git: https://github.com/nextlevelbuilder/ui-ux-pro-max-skill.git
+    version: v2.15.0
+    ref: a38d04c3d5c298c851dbe5e6ee1965ee3de42cb5
+    needs:
+      - {program: python3, how: "https://www.python.org/downloads/"}
+
+  - id: ponytail
+    name: Ponytail
+    git: https://github.com/DietrichGebert/ponytail.git
+    version: v5.4.0
+    ref: 4b36f09c2754e7663f93afe1ee8b79b684e59356
+
+  - id: graphify
+    name: Graphify
+    git: https://github.com/Graphify-Labs/graphify.git
+    version: v0.9.132     # the v1.0.0 tag is older than this one
+    ref: 2229fd5871a460d383406b889fe3ba1f7108a418
+    needs:
+      - {program: graphify, how: "uv tool install graphifyy==0.9.132"}
+
+  - id: understand-anything
+    name: Understand-Anything
+    git: https://github.com/KnowifyLab/Understand-Anything.git
+    path: understand-anything-plugin
+    version: v2.10.6
+    ref: 526d0b2a29bb4d63855e4f11e1bb2d9f6d219370
+    needs:
+      - {program: node, how: "Node.js 22 or newer, https://nodejs.org"}
+      - {program: pnpm, how: "pnpm 10 or newer, https://pnpm.io/installation"}
+
+  - id: impeccable
+    name: Impeccable
+    git: https://github.com/pbakaus/impeccable.git
+    path: plugin
+    version: v4.13.20
+    ref: d2467a4db581015a38ace64c73ed188ce4e1fd00
+
+  - id: openspec
+    name: OpenSpec
+    git: https://github.com/Fission-AI/OpenSpec.git
+    version: v2.4.2
+    ref: 4f28a56a994ddbcdd647c1639036ab8c8b6d62a6
+    needs:
+      - {program: openspec, how: "npm install -g @fission-ai/openspec@2.4.2"}

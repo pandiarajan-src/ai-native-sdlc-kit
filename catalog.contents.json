@@ -1,0 +1,175 @@
+{
+  "superpowers": {
+    "ref": "522986dabe61efd8bee711a6ffe30df679cf6195",
+    "skills": [
+      "brainstorming",
+      "diagnosing-superpowers",
+      "dispatching-parallel-agents",
+      "executing-plans",
+      "finishing-a-development-branch",
+      "receiving-code-review",
+      "requesting-code-review",
+      "subagent-driven-development",
+      "systematic-debugging",
+      "test-driven-development",
+      "using-git-worktrees",
+      "using-superpowers",
+      "verification-before-completion",
+      "writing-plans",
+      "writing-skills"
+    ],
+    "agents": []
+  },
+  "mattpocock": {
+    "ref": "d1478fcb140db0b93c0c8df17bcfd311844749d0",
+    "skills": [
+      "ask-matt",
+      "code-review",
+      "codebase-design",
+      "diagnosing-bugs",
+      "domain-modeling",
+      "grill-me",
+      "grill-with-docs",
+      "grilling",
+      "handoff",
+      "implement",
+      "implement-spec",
+      "improve-codebase-architecture",
+      "pr",
+      "prototype",
+      "research",
+      "retro",
+      "setup-matt-pocock-skills",
+      "tdd",
+      "teach",
+      "to-questionnaire",
+      "to-spec",
+      "to-tickets",
+      "triage",
+      "wait-what",
+      "wayfinder",
+      "wizard",
+      "writing-for-agents"
+    ],
+    "agents": []
+  },
+  "anthropic": {
+    "ref": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+    "skills": [
+      "academy-guide",
+      "algorithmic-art",
+      "brand-guidelines",
+      "canvas-design",
+      "claude-api",
+      "discernment-nudge",
+      "doc-coauthoring",
+      "docx",
+      "frontend-design",
+      "internal-comms",
+      "mcp-builder",
+      "pdf",
+      "pptx",
+      "skill-creator",
+      "slack-gif-creator",
+      "theme-factory",
+      "web-artifacts-builder",
+      "webapp-testing",
+      "xlsx"
+    ],
+    "agents": []
+  },
+  "ui-ux-pro-max": {
+    "ref": "a38d04c3d5c298c851dbe5e6ee1965ee3de42cb5",
+    "skills": [
+      "banner-design",
+      "brand",
+      "design",
+      "design-system",
+      "slides",
+      "ui-styling",
+      "ui-ux-pro-max"
+    ],
+    "agents": []
+  },
+  "ponytail": {
+    "ref": "4b36f09c2754e7663f93afe1ee8b79b684e59356",
+    "skills": [
+      "ponytail",
+      "ponytail-audit",
+      "ponytail-debt",
+      "ponytail-gain",
+      "ponytail-help",
+      "ponytail-review",
+      "ponytail-task-to-pr"
+    ],
+    "agents": []
+  },
+  "graphify": {
+    "ref": "2229fd5871a460d383406b889fe3ba1f7108a418",
+    "skills": [
+      "graphify"
+    ],
+    "agents": []
+  },
+  "understand-anything": {
+    "ref": "526d0b2a29bb4d63855e4f11e1bb2d9f6d219370",
+    "skills": [
+      "understand",
+      "understand-chat",
+      "understand-dashboard",
+      "understand-diff",
+      "understand-domain",
+      "understand-explain",
+      "understand-figma",
+      "understand-knowledge",
+      "understand-onboard",
+      "understand-publish"
+    ],
+    "agents": [
+      "architecture-analyzer",
+      "article-analyzer",
+      "assemble-reviewer",
+      "code-lesson-writer",
+      "container-namer",
+      "design-analyzer",
+      "domain-analyzer",
+      "file-analyzer",
+      "graph-reviewer",
+      "knowledge-graph-guide",
+      "project-scanner",
+      "tour-builder"
+    ]
+  },
+  "impeccable": {
+    "ref": "d2467a4db581015a38ace64c73ed188ce4e1fd00",
+    "skills": [
+      "impeccable"
+    ],
+    "agents": [
+      "impeccable-asset-producer",
+      "impeccable-documenter",
+      "impeccable-finish-reviewer",
+      "impeccable-manual-edit-applier",
+      "impeccable-motion-reviewer"
+    ]
+  },
+  "openspec": {
+    "ref": "4f28a56a994ddbcdd647c1639036ab8c8b6d62a6",
+    "skills": [
+      "openspec",
+      "openspec-apply-change",
+      "openspec-archive-change",
+      "openspec-bulk-archive-change",
+      "openspec-continue-change",
+      "openspec-explore",
+      "openspec-ff-change",
+      "openspec-new-change",
+      "openspec-onboard",
+      "openspec-propose",
+      "openspec-sync-specs",
+      "openspec-update-change",
+      "openspec-verify-change"
+    ],
+    "agents": []
+  }
+}

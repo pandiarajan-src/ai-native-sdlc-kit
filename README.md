@@ -1,0 +1,75 @@
+# ai-native-sdlc-kit
+
+Pick AI skills and agents from one menu and put them into any repository, for Claude or GitHub Copilot.
+
+Think of a shop counter: this hub holds the menu and your own recipes. [Microsoft APM](https://github.com/microsoft/apm) is the delivery company that fetches everything else.
+
+## Use it
+
+You need Git and either [uv](https://docs.astral.sh/uv/) or Python 3.11+.
+
+```bash
+python3 aisdlc.py deploy claude ~/code/payments-api            # macOS, Linux
+python3 aisdlc.py deploy github-copilot ~/code/payments-api
+```
+
+```powershell
+py aisdlc.py deploy claude C:\code\payments-api                 # Windows
+```
+
+Tick what you want, press `A` or Enter to accept, then commit the changes in that repository. Your teammates get the skills with `git pull` and do not need this tool.
+
+Run it again at any time to add or remove packs. What you have now is already ticked. Claude and Copilot each keep their own choice, so changing one leaves the other alone.
+
+To undo a deploy, run it again and untick everything, or delete the changes with Git.
+
+## What it does for you
+
+- **Not a git repository?** It warns you and carries on.
+- **Same skill name twice?** It stops, asks which one to keep and remembers your answer.
+- **File already in the repository?** It is never overwritten.
+- **Skills left from an earlier run?** It shows them and asks whether to delete them. This happens when a `.gitignore` rule hides `.claude/`, because cleaning with Git skips ignored files.
+- **Harness folder ignored by Git?** It warns you that your team will not get the skills.
+- **Vendor hooks and servers?** They are not installed. They can run code by themselves, so approve them on purpose with `apm approve`.
+
+## Without the menu
+
+```bash
+python3 aisdlc.py deploy claude PATH --add superpowers --add my/skills/api-review
+python3 aisdlc.py deploy claude PATH --remove ponytail
+python3 aisdlc.py deploy claude PATH --add superpowers --keep brainstorming=superpowers
+python3 aisdlc.py deploy claude PATH --add openspec --dry-run
+```
+
+## What is in the hub
+
+| Path | What it is |
+| --- | --- |
+| `catalog.yaml` | The vendor packs, each fixed to an exact commit |
+| `catalog.contents.json` | The skills and agents in each pack, used to spot clashes. Generated |
+| `my/skills`, `my/agents` | Your own skills and agents |
+| `aisdlc.py`, `aisdlc/` | The launcher and the tool |
+
+To change a vendor version, edit `version` and `ref` in `catalog.yaml`, then run `python3 aisdlc.py catalog --update`.
+
+## What lands in your repository
+
+| Path | What it is |
+| --- | --- |
+| `.claude/` or `.github/` | The skills and agents, in `skills/` and `agents/` |
+| `apm.yml`, `apm.lock.yaml` | What was chosen, and the exact versions |
+| `.gitattributes` | Marks the installed files as generated, so GitHub folds them in reviews |
+| `.aisdlc/` | Copies of your own skills, and your answers about clashes |
+
+Commit all of these. There is nothing to clean up: the download cache `apm_modules/` is deleted after each install (unless the repository also uses APM for its own packages). `.apm-local/` is a tiny APM note about this machine that Git ignores.
+
+## Not built yet
+
+`doctor` (installs missing programs such as OpenSpec), `sync` (finds vendor updates) and the offline bundle. Until then, `deploy` lists the programs you are missing.
+
+## Develop
+
+```bash
+uv run pytest               # quick tests
+uv run pytest -m network    # installs all vendor packs for both harnesses
+```
