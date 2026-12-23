@@ -1,0 +1,117 @@
+# Manual tests
+
+Seven checks, about 20 minutes, in a throwaway repository. Run them before a release or after a big change.
+
+Run every command from the hub folder unless it says otherwise. On Windows use Git Bash, and `py` instead of `python3`.
+
+The skill counts are for the versions in the catalog on 22 December 2026. They can change after a vendor update.
+
+## Setup
+
+```bash
+git switch main && git pull
+git init ~/aisdlc-test/shop
+git -C ~/aisdlc-test/shop commit --allow-empty -m start
+```
+
+## 1. Deploy for Claude
+
+```bash
+python3 aisdlc.py deploy claude ~/aisdlc-test/shop
+```
+
+Type `2 9`, then `A`, then `y`. If it offers to install OpenSpec, say `n` for now.
+
+- [ ] `.claude/skills` has 40 skills
+- [ ] There is no `apm_modules` folder
+
+## 2. Deploy for Copilot
+
+```bash
+python3 aisdlc.py deploy github-copilot ~/aisdlc-test/shop
+```
+
+Type `1`, then `A`, then `y`.
+
+- [ ] `.github/skills` has 15 skills
+- [ ] It says the Claude packs are "Not touched"
+
+## 3. Your own skill, with a name clash
+
+```bash
+mkdir -p my/skills/brainstorming
+printf -- '---\nname: brainstorming\ndescription: Use when the user wants ideas.\n---\n\nReply with exactly three ideas.\n' > my/skills/brainstorming/SKILL.md
+python3 aisdlc.py deploy claude ~/aisdlc-test/shop
+```
+
+Type `1 10`, then `A`. At the warning choose `2` (yours), then `y`. Say `n` to OpenSpec if asked.
+
+- [ ] The plan says "Superpowers, without brainstorming"
+- [ ] `.claude/skills/brainstorming/SKILL.md` is your version
+
+## 4. The agents use the skills
+
+The automatic tests cannot check this one.
+
+- [ ] **Claude:** open Claude Code in `~/aisdlc-test/shop` and type `/brainstorming names for a tea shop`. It gives exactly three ideas
+- [ ] **Copilot:** open the folder in VS Code and ask Copilot in agent mode "Which skills do you have?" It lists Superpowers skills. It may list the Claude ones too, because Copilot also reads `.claude/skills`
+
+## 5. Remove packs
+
+```bash
+python3 aisdlc.py deploy claude ~/aisdlc-test/shop
+```
+
+Type `1 2 10`, then `A`, then `y`. Say `n` to OpenSpec if asked.
+
+- [ ] `.claude/skills` has only the 13 OpenSpec skills
+- [ ] `.github/skills` still has 15
+
+## 6. A teammate's machine
+
+```bash
+git -C ~/aisdlc-test/shop add -A
+git -C ~/aisdlc-test/shop commit -m skills
+git clone ~/aisdlc-test/shop ~/aisdlc-test/teammate
+python3 aisdlc.py doctor ~/aisdlc-test/teammate
+```
+
+Say `y` if it offers to install OpenSpec on this machine, then run `doctor` again.
+
+- [ ] It says "Everything is ready."
+
+## 7. A vendor update
+
+The branch `test-sync` has an older Superpowers on purpose. `main` is not touched.
+
+**On your machine**
+
+```bash
+git switch test-sync
+python3 aisdlc.py sync
+```
+
+Say `y`.
+
+- [ ] Superpowers goes from v7.0.2 to v7.1.0 or newer
+
+Undo it:
+
+```bash
+git restore .
+git switch main
+```
+
+**On GitHub**
+
+Open Actions > Vendor updates > Run workflow, choose the branch `test-sync` and run it.
+
+- [ ] A pull request into `test-sync` shows the old and new version, and which scripts changed
+
+Close the pull request without merging it, so that this test works again next time.
+
+## Clean up
+
+```bash
+rm -rf ~/aisdlc-test my/skills/brainstorming
+```
