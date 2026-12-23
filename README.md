@@ -108,6 +108,10 @@ That machine must already have Git 2.45+ and Python 3.11.9 to 3.14. OpenSpec and
 
 Commit all of these. There is nothing to clean up: the download cache `apm_modules/` is deleted after each install (unless the repository also uses APM for its own packages). `.apm-local/` is a tiny APM note about this machine that Git ignores.
 
+## Try it with your team
+
+The [pilot checklist](docs/pilot-checklist.md) is one page: one repository, one or two developers, one week.
+
 ## Develop
 
 ```bash
