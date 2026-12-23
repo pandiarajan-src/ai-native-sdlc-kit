@@ -71,6 +71,31 @@ On GitHub this runs every Monday and opens a pull request. For that, turn on "Al
 - **A tag that moved** to another commit is refused, because the vendor changed something you already approved.
 - **A new version that installs no skills** stays out. The other packs still update.
 
+## Machines with no network
+
+Like packing a lunch box at home: everything goes in where there is a network, and nothing is fetched where there is none.
+
+**1. Where there is a network**, make one zip for the system of the other machine. This also needs Node.js:
+
+```bash
+python3 aisdlc.py bundle --for windows        # or linux, macos
+```
+
+**2. Copy the zip** to the other machine (about 320 MB) and unzip it. On Windows use a short folder such as `C:\aisdlc`.
+
+**3. Run it from there** as usual. The menu, the checks and the program installs all work:
+
+```powershell
+py aisdlc.py deploy claude C:\code\payments-api
+py aisdlc.py doctor C:\code\payments-api
+```
+
+That machine must already have Git 2.45+ and Python 3.11.9 to 3.14. OpenSpec and Understand-Anything also need Node.js 22.20+. The bundles are for 64-bit Intel/AMD on Windows and Linux, and for Apple silicon on a Mac.
+
+- **A damaged or changed bundle** is refused. Compare the SHA-256 that `bundle` prints to check the zip after copying.
+- **Your own skills** in `my/` come along, and you can still edit them there.
+- **Updates** need a network: run `sync`, then make a new bundle.
+
 ## What lands in your repository
 
 | Path | What it is |
@@ -81,10 +106,6 @@ On GitHub this runs every Monday and opens a pull request. For that, turn on "Al
 | `.aisdlc/` | Copies of your own skills, and your answers about clashes |
 
 Commit all of these. There is nothing to clean up: the download cache `apm_modules/` is deleted after each install (unless the repository also uses APM for its own packages). `.apm-local/` is a tiny APM note about this machine that Git ignores.
-
-## Not built yet
-
-The offline bundle for restricted networks.
 
 ## Develop
 

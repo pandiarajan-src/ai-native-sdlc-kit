@@ -1,6 +1,6 @@
 # Manual tests
 
-Seven checks, about 20 minutes, in a throwaway repository. Run them before a release or after a big change.
+Eight checks, about 30 minutes, in a throwaway repository. Run them before a release or after a big change.
 
 Run every command from the hub folder unless it says otherwise. On Windows use Git Bash, and `py` instead of `python3`.
 
@@ -109,6 +109,31 @@ Open Actions > Vendor updates > Run workflow, choose the branch `test-sync` and 
 - [ ] A pull request into `test-sync` shows the old and new version, and which scripts changed
 
 Close the pull request without merging it, so that this test works again next time.
+
+## 8. No network
+
+Making the bundle needs Node.js. Use `--for windows` or `--for linux` if that is your system.
+
+```bash
+python3 aisdlc.py bundle --for macos --output ~/aisdlc-test
+cd ~/aisdlc-test
+python3 -m zipfile -e aisdlc-macos-*.zip .
+git init offline-shop
+```
+
+Now turn off Wi-Fi and unplug the cable. Then:
+
+```bash
+python3 aisdlc-offline/aisdlc.py deploy claude offline-shop
+```
+
+Type `1 9`, then `A`, then `y`. Say `y` if it offers to install OpenSpec.
+
+- [ ] `offline-shop/.claude/skills` has 28 skills
+- [ ] `python3 aisdlc-offline/aisdlc.py doctor offline-shop` says "Everything is ready."
+- [ ] `python3 aisdlc-offline/aisdlc.py sync` says that this is a bundle for machines with no network
+
+Turn the network on again and go back to the hub folder.
 
 ## Clean up
 

@@ -62,7 +62,7 @@ def prepare_venv():
     source = ["--editable", HUB]
     if os.path.isdir(OFFLINE):
         check_bundle()
-        source += ["uv", "--no-index", "--find-links", os.path.join(OFFLINE, "python")]
+        source += ["--no-index", "--find-links", os.path.join(OFFLINE, "python")]
     print("Setting up .venv, this takes a minute ...", file=sys.stderr, flush=True)
     if not os.path.exists(VENV_PYTHON):
         subprocess.check_call([find_python(), "-m", "venv", VENV])

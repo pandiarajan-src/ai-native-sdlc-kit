@@ -15,11 +15,11 @@ from . import programs
 from .hub import HUB, HubError, Item
 from .offline import NPM_EXEC_PNPM
 
-# system: (pip platforms, npm os, npm cpu)
+# system: (uv platform, pip platforms, npm os, npm cpu)
 SYSTEMS = {
-    "windows": (["win_amd64"], "win32", "x64"),
-    "linux": (["manylinux2014_x86_64", "manylinux_2_28_x86_64"], "linux", "x64"),
-    "macos": (["macosx_11_0_arm64", "macosx_12_0_arm64", "macosx_14_0_arm64"], "darwin", "arm64"),
+    "windows": ("x86_64-pc-windows-msvc", ["win_amd64"], "win32", "x64"),
+    "linux": ("x86_64-manylinux_2_28", ["manylinux2014_x86_64", "manylinux_2_28_x86_64"], "linux", "x64"),
+    "macos": ("aarch64-apple-darwin", ["macosx_11_0_arm64", "macosx_12_0_arm64", "macosx_14_0_arm64"], "darwin", "arm64"),
 }
 PYTHONS = ("3.11.9", "3.12", "3.13", "3.14")
 HUB_FILES = ("aisdlc.py", "aisdlc", "catalog.yaml", "catalog.contents.json", "pyproject.toml", "README.md", "docs", "my")
@@ -48,14 +48,23 @@ def _copy_packs(packs: list[Item], folder: Path) -> None:
 
 
 def _download_python(specs: list[str], system: str, folder: Path) -> None:
-    platforms = [arg for name in SYSTEMS[system][0] for arg in ("--platform", name)]
+    uv_platform, pip_platforms, _, _ = SYSTEMS[system]
+    platforms = [arg for name in pip_platforms for arg in ("--platform", name)]
 
     def download(python: str) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            for wanted in specs:
-                _run([sys.executable, "-m", "pip", "download", "--quiet", "--disable-pip-version-check", "--only-binary=:all:",
-                      "--python-version", python, "--implementation", "cp", *platforms, "--dest", tmp, *wanted])
-            for file in Path(tmp).iterdir():
+            for number, wanted in enumerate(specs):
+                # uv makes the list, because pip leaves out packages that only the other system or Python needs.
+                asked, full = Path(tmp) / f"{number}.in", Path(tmp) / f"{number}.txt"
+                asked.write_text("\n".join(wanted), encoding="utf-8")
+                _run([sys.executable, "-m", "uv", "pip", "compile", "--quiet", "--only-binary=:all:", "--python-platform", uv_platform,
+                      "--python-version", python, "--output-file", str(full), str(asked)], UV_PYTHON_DOWNLOADS="never")
+                # Without the conditions, which pip would check against this machine.
+                lines = full.read_text(encoding="utf-8").splitlines()
+                pins = [line.split(";")[0].strip() for line in lines if "==" in line and line[0] not in "# "]
+                _run([sys.executable, "-m", "pip", "download", "--quiet", "--disable-pip-version-check", "--only-binary=:all:", "--no-deps",
+                      "--python-version", python, "--implementation", "cp", *platforms, "--dest", tmp, *pins])
+            for file in Path(tmp).glob("*.whl"):
                 shutil.copy2(file, folder)
 
     folder.mkdir()
@@ -64,7 +73,7 @@ def _download_python(specs: list[str], system: str, folder: Path) -> None:
 
 
 def _download_npm(specs: list[str], system: str, folder: Path) -> None:
-    _, npm_os, cpu = SYSTEMS[system]
+    *_, npm_os, cpu = SYSTEMS[system]
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         for spec in specs:
             _run(["npm", "install", "--global", "--ignore-scripts", "--prefix", tmp, "--cache", str(folder), f"--os={npm_os}",
@@ -73,7 +82,7 @@ def _download_npm(specs: list[str], system: str, folder: Path) -> None:
 
 def _download_pnpm(pack: Item, system: str, copies: Path, npm_cache: Path, folder: Path) -> None:
     """The npm packages that a pack needs to build itself."""
-    _, npm_os, cpu = SYSTEMS[system]
+    *_, npm_os, cpu = SYSTEMS[system]
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         _run(["git", "clone", "--quiet", str(copies / pack.git.removeprefix("https://github.com/")), tmp])
         project = Path(tmp) / pack.path
@@ -102,7 +111,6 @@ def make(packs: list[Item], system: str, output: Path, say=print) -> Path:
     to_build = [need.packs[0] for need in needs if need.folder]
     if (npm or to_build) and not shutil.which("npm"):
         raise HubError("Making a bundle needs Node.js on this machine: https://nodejs.org")
-    project = [f"{name}" for name in _dependencies()]
 
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
@@ -118,7 +126,7 @@ def make(packs: list[Item], system: str, output: Path, say=print) -> Path:
         _copy_packs(packs, offline / "git")
         say("  Python packages ...", flush=True)
         # hatchling and editables are what pip needs to set up the hub itself.
-        _download_python([[*project, "uv", "hatchling", "editables"], *tools], system, offline / "python")
+        _download_python([[*_dependencies(), "hatchling", "editables"], *tools], system, offline / "python")
         say("  Node.js packages ...", flush=True)
         _download_npm(npm, system, work / "npm")
         for pack in to_build:
