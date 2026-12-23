@@ -1,6 +1,6 @@
 # Manual tests
 
-Nine checks, about 35 minutes, in a throwaway repository. Run them before a release or after a big change.
+Ten checks, about 45 minutes, in a throwaway repository. Run them before a release or after a big change.
 
 Run every command from the hub folder unless it says otherwise. On Windows use Git Bash, and `py` instead of `python3`.
 
@@ -44,7 +44,7 @@ printf -- '---\nname: brainstorming\ndescription: Use when the user wants ideas.
 python3 aisdlc.py deploy claude ~/aisdlc-test/shop
 ```
 
-Type `1 11`, then `A`. At the warning choose `2` (yours), then `y`. Say `n` to OpenSpec if asked.
+Type `1` and the number of `brainstorming` (such as `1 12`), then `A`. At the warning choose `2` (yours), then `y`. Say `n` to OpenSpec if asked.
 
 - [ ] The plan says "Superpowers, without brainstorming"
 - [ ] `.claude/skills/brainstorming/SKILL.md` is your version
@@ -62,7 +62,7 @@ The automatic tests cannot check this one.
 python3 aisdlc.py deploy claude ~/aisdlc-test/shop
 ```
 
-Type `1 2 11`, then `A`, then `y`. Say `n` to OpenSpec if asked.
+Type `1 2` and the number of `brainstorming`, then `A`, then `y`. Say `n` to OpenSpec if asked.
 
 - [ ] `.claude/skills` has only the 13 OpenSpec skills
 - [ ] `.github/skills` still has 15
@@ -150,6 +150,22 @@ Type `10`, then `A`, then `y`. Say `y` when it offers to install `codegraph` and
 - [ ] Run the deploy command again and untick `10`. The entry is gone from `.mcp.json`
 
 A real repository shows more than this almost empty one, so try it there too.
+
+## 10. Your own MCP server and hook
+
+```bash
+python3 aisdlc.py deploy github-copilot ~/aisdlc-test/shop
+```
+
+Type the numbers of `azure-devops` and `session-brief`, then `A`. Give your organization's name, press Enter for all toolsets, then `y`.
+
+- [ ] `.mcp.json` has `https://mcp.dev.azure.com/` with your organization
+- [ ] Open the folder in VS Code (Copilot mode) or Copilot CLI, trust it, and sign in when asked
+- [ ] Ask "List my Azure DevOps projects". It lists them
+- [ ] In a new session ask "Which branch am I on, and what is not committed? Do not run a command." It knows
+- [ ] Run deploy again. It does not ask for the organization a second time
+
+Untick both to remove them.
 
 ## Clean up
 

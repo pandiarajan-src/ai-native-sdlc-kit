@@ -1,4 +1,5 @@
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -322,6 +323,84 @@ def test_same_entry_without_a_record_is_taken_over(tool, repo):
     """For example after somebody deleted apm.yml and apm.lock.yaml."""
     (repo / ".mcp.json").write_text(json.dumps({"mcpServers": {"codegraph": {"type": "stdio", **tool.server}}}))
     assert cli.main(["deploy", "claude", str(repo), "--add", "codegraph"]) == 0
+
+
+@pytest.fixture
+def own(hub):
+    (hub / "my/mcp").mkdir()
+    (hub / "my/mcp/README.md").write_text("# not a server\n")
+    (hub / "my/mcp/boards.yaml").write_text(
+        'server:\n  url: https://x.test/{org}\n  headers: {Tools: "{tools}"}\nnote: Sign in.\n'
+        "ask:\n  org: {question: Which org}\n  tools: {question: Which tools, default: all}\n")
+    shutil.copytree(HUB / "my/hooks/session-brief", hub / "my/hooks/brief")
+    return hub
+
+
+def test_own_server_asks_once_and_remembers(own, repo, monkeypatch, capsys):
+    answer(monkeypatch, "4", "a", "", "contoso", "", "y")  # the empty answer to the first question is asked again
+    assert cli.main(["deploy", "github-copilot", str(repo)]) == 0
+    assert servers(repo) == {"boards": {"type": "http", "url": "https://x.test/contoso", "headers": {"Tools": "all"}}}
+    assert "boards: Sign in." in capsys.readouterr().out
+    # The other harness, and another skill, do not ask again or lose the answers.
+    assert cli.main(["deploy", "claude", str(repo), "--add", "my/mcp/boards", "--add", "my/skills/notes"]) == 0
+    assert cli.main(["deploy", "claude", str(repo), "--remove", "my/mcp/boards"]) == 0
+    assert servers(repo)["boards"]["url"] == "https://x.test/contoso"
+    assert cli.main(["deploy", "github-copilot", str(repo), "--yes", "--set", "tools=wit, work"]) == 0
+    assert servers(repo)["boards"]["headers"] == {"Tools": "wit,work"}
+    assert cli.main(["deploy", "github-copilot", str(repo), "--remove", "my/mcp/boards"]) == 0
+    assert not (repo / ".aisdlc/choices.json").exists()
+
+
+@pytest.mark.parametrize("extra, message", [
+    ([], "--set org=VALUE"), (["--set", "org=https://x.test/a"], "cannot be used"), (["--set", "org=a", "--set", "typo=a"], "asks for: typo")])
+def test_own_server_needs_good_answers(own, repo, capsys, extra, message):
+    assert cli.main(["deploy", "claude", str(repo), "--add", "my/mcp/boards", *extra]) == 1
+    assert message in capsys.readouterr().err
+    assert [p.name for p in repo.iterdir()] == [".git"]
+
+
+def test_own_hook_for_both_harnesses(own, repo):
+    settings = repo / ".claude/settings.json"
+    settings.parent.mkdir()
+    settings.write_text('{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "echo ours"}]}]}}')
+    for harness in HARNESSES:
+        assert cli.main(["deploy", harness, str(repo), "--add", "my/hooks/brief"]) == 0
+    assert sorted(json.loads(settings.read_text())["hooks"]) == ["SessionStart", "Stop"]
+    copilot = json.loads((repo / ".github/hooks/brief-hook.json").read_text())["hooks"]["sessionStart"][0]["command"]
+    assert (repo / copilot.split()[1]).exists()
+    # A new version of the hook arrives without another approval.
+    with (own / "my/hooks/brief/brief.py").open("a") as file:
+        file.write("# v2\n")
+    assert cli.main(["deploy", "claude", str(repo), "--yes"]) == 0
+    assert "# v2" in (repo / ".claude/hooks/brief/brief.py").read_text()
+    assert cli.main(["deploy", "claude", str(repo), "--remove", "my/hooks/brief"]) == 0
+    assert list(json.loads(settings.read_text())["hooks"]) == ["Stop"]
+    assert (repo / ".github/hooks/brief-hook.json").exists()
+    assert cli.main(["deploy", "github-copilot", str(repo), "--remove", "my/hooks/brief"]) == 0
+    assert not (repo / ".github/hooks/brief-hook.json").exists()
+    assert manifest(repo)["executables"] == {}
+
+
+def test_session_brief(repo):
+    script = [sys.executable, HUB / "my/hooks/session-brief/brief.py"]
+    run = lambda folder: subprocess.run(script, cwd=folder, capture_output=True, text=True, check=True).stdout
+    subprocess.run(["git", "-C", repo, "checkout", "-q", "-b", "main"], check=True)
+    (repo / "new.txt").write_text("x")
+    output = json.loads(run(repo))
+    assert output["additionalContext"] == output["hookSpecificOutput"]["additionalContext"]
+    for part in ("Git branch: main", "Suggest a new branch", "not committed yet: 1", "?? new.txt"):
+        assert part in output["additionalContext"]
+    plain = repo.parent / "plain"
+    plain.mkdir()
+    assert run(plain) == ""
+
+
+def test_the_own_servers_and_hooks_of_this_hub_are_complete():
+    items = [item for item in load_mine() if item.server or item.hook]
+    assert {"my/mcp/azure-devops", "my/hooks/session-brief"} <= {item.id for item in items}
+    assert len({item.server_name for item in items + load_packs()}) == len(items) + len(load_packs())
+    for item in items:
+        assert "{" not in json.dumps(list(item.filled({name: "x" for name in item.ask}).server.values())).replace('{"', "")
 
 
 def test_warns_when_git_hides_the_connection(tool, repo, capsys):

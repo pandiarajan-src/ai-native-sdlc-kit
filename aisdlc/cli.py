@@ -1,6 +1,7 @@
 """Command line for the hub: aisdlc deploy, aisdlc doctor, aisdlc sync, aisdlc bundle, aisdlc catalog."""
 import argparse
 import json
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -29,12 +30,12 @@ def show_menu(items: list[Item], ticked: set[str]) -> None:
             size += f", {count(len(item.agents), 'agent')}" if item.agents else ""
             needs = f"   needs: {', '.join(n['program'] for n in item.needs)}" if item.needs else ""
             line(number, item, f"{str(item.version):<12} {size}{needs}")
-    print("\nMy skills and agents (pick any)")
+    print("\nMy skills, agents, MCP servers and hooks (pick any)")
     for number, item in enumerate(items, 1):
         if item.mine:
-            line(number, item, "skill" if item.skills else "agent")
+            line(number, item, item.kind + ("   runs by itself on every developer's machine" if item.hook else ""))
     if not any(item.mine for item in items):
-        print("  None yet. Add them under my/skills and my/agents in the hub.")
+        print("  None yet. Add them under my/ in the hub.")
 
 
 def parse_numbers(text: str, highest: int) -> set[int]:
@@ -100,6 +101,24 @@ def make_decider(items: list[Item], keep: dict[str, str], remembered: dict[str, 
     return decide
 
 
+def answer_questions(target: Target, chosen: list[Item], given: dict[str, str], interactive: bool) -> None:
+    """Fill target.answers for the chosen MCP servers: from --set, an earlier run, or by asking."""
+    if unknown := given.keys() - {name for item in chosen for name in item.ask}:
+        raise HubError(f"Nothing that you picked asks for: {', '.join(sorted(unknown))}")
+    for item in (i for i in chosen if i.ask):
+        answers = target.answers.setdefault(item.server_name, {})
+        for name, ask in item.ask.items():
+            default, answer = ask.get("default", ""), given.get(name) or answers.get(name)
+            while not answer and interactive:
+                answer = input(f"\n{ask['question']}{f' [{default}]' if default else ''}: ").strip() or default
+            answer = (answer or default).replace(" ", "")
+            if not answer:
+                raise HubError(f"Nothing was installed. {item.name} needs an answer, for example: --set {name}=VALUE")
+            if not re.fullmatch(r"[\w.,-]+", answer):
+                raise HubError(f"Nothing was installed. '{answer}' cannot be used for {name}: use only letters, numbers and . , _ -")
+            answers[name] = answer
+
+
 def ask_about_leftovers(target: Target, items: list[Item], interactive: bool) -> list[Path]:
     """Return the leftovers the user wants deleted."""
     found = target.leftovers(items)
@@ -146,6 +165,8 @@ def deploy(args: argparse.Namespace) -> None:
     existing = target.existing_names(args.harness, items, delete)
     chosen, left_out, choices = clashes.resolve(
         wanted, existing, make_decider(items, keep, target.load_choices().get(args.harness, {}), interactive))
+    answer_questions(target, chosen, dict(pair.partition("=")[::2] for pair in args.set), interactive)
+    items, chosen = ([item.filled(target.answers.get(item.server_name, {})) for item in group] for group in (items, chosen))
     if foreign := target.foreign_servers(chosen):
         raise HubError(f"Nothing was installed. .mcp.json already has its own entry for {', '.join(foreign)}."
                        " Delete that entry to let the hub manage it, or leave the pack out.")
@@ -181,9 +202,13 @@ def deploy(args: argparse.Namespace) -> None:
     target.deploy(args.harness, items, chosen, left_out, choices, args.verbose, delete)
     skills = sum(len(item.skills) - len(left_out.get(item.id, ())) for item in chosen)
     names = ", ".join(item.name for item in chosen if item.server)
-    print(f"Done: {count(skills, 'skill')} and {count(sum(len(i.agents) for i in chosen), 'agent')} in place"
-          f"{f', and {names} connected in .mcp.json' if names else ''}."
+    hooks = ", ".join(item.name for item in chosen if item.hook)
+    print(f"Done: {count(skills, 'skill')} and {count(sum(len(i.agents) for i in chosen), 'agent')} in place."
+          f"{f' {names} connected in .mcp.json.' if names else ''}{f' Hooks: {hooks}.' if hooks else ''}"
           " Review the changes and commit them so your team gets them.")
+    for item in chosen:
+        if item.note:
+            print(f"\n{item.name}: {item.note}")
     ask = yes_or_no if interactive else None
     if any(item.needs for item in chosen):
         print("\nPrograms these packs need on this machine:")
@@ -315,6 +340,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--add", action="append", default=[], metavar="ID", help="install this without the menu (repeatable)")
     p.add_argument("--remove", action="append", default=[], metavar="ID", help="remove this without the menu (repeatable)")
     p.add_argument("--keep", action="append", default=[], metavar="NAME=ID", help="settle a name clash (ID can be 'repo')")
+    p.add_argument("--set", action="append", default=[], metavar="NAME=VALUE", help="answer a question of an MCP server")
     p.add_argument("--yes", action="store_true", help="no questions: reinstall what is already selected")
     p.add_argument("--dry-run", action="store_true", help="show the plan and stop")
     p.add_argument("-v", "--verbose", action="store_true", help="show everything APM prints")
