@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -51,8 +52,8 @@ def answer(monkeypatch, *replies):
 
 def test_catalog_is_consistent():
     packs = load_packs()
-    assert len(packs) == 9
-    assert all(len(p.ref) == 40 and p.skills for p in packs)
+    assert len(packs) == 10
+    assert all(len(p.ref) == 40 and bool(p.skills) != bool(p.server) for p in packs)
     assert clashes.find(packs, {}, {}) == []
 
 
@@ -264,6 +265,71 @@ def test_dry_run_changes_nothing(hub, repo):
     assert [p.name for p in repo.iterdir()] == [".git"]
 
 
+# --- a pack that is a tool instead of skills ---
+
+@pytest.fixture
+def tool(hub, monkeypatch):
+    found = next(p for p in load_packs() if p.id == "codegraph")
+    monkeypatch.setattr(cli, "load_packs", lambda: [found])
+    return found
+
+
+def servers(repo):
+    return json.loads((repo / ".mcp.json").read_text())["mcpServers"]
+
+
+@pytest.mark.parametrize("harness", HARNESSES)
+def test_tool_is_connected_and_removed(tool, repo, harness, capsys):
+    (repo / ".mcp.json").write_text('{"mcpServers": {"ours": {"type": "stdio", "command": "x", "args": []}}}')
+    assert cli.main(["deploy", harness, str(repo), "--add", "codegraph", "--add", "my/skills/notes"]) == 0
+    assert "CodeGraph connected in .mcp.json" in capsys.readouterr().out
+    assert servers(repo)["codegraph"] == {"type": "stdio", **tool.server}
+    assert cli.main(["deploy", harness, str(repo), "--yes"]) == 0
+    assert cli.main(["deploy", harness, str(repo), "--remove", "codegraph"]) == 0
+    assert list(servers(repo)) == ["ours"]
+    assert "mcp" not in manifest(repo)["dependencies"]
+
+
+def test_tool_stays_until_no_harness_wants_it(tool, repo):
+    for harness in HARNESSES:
+        assert cli.main(["deploy", harness, str(repo), "--add", "codegraph"]) == 0
+    assert manifest(repo)["dependencies"]["mcp"][0]["targets"] == ["claude", "copilot"]
+    assert cli.main(["deploy", "claude", str(repo), "--remove", "codegraph"]) == 0
+    assert "codegraph" in servers(repo)
+    assert cli.main(["deploy", "github-copilot", str(repo), "--remove", "codegraph"]) == 0
+    assert not (repo / ".mcp.json").exists() or not servers(repo)
+
+
+def test_servers_of_the_repo_in_apm_yml_are_kept(tool, repo):
+    own = "- name: ours\n      registry: false\n      transport: stdio\n      command: x\n      args: []\n"
+    (repo / "apm.yml").write_text(f"name: ours\nversion: 1.0.0\ndependencies:\n  mcp:\n    {own}")
+    assert cli.main(["deploy", "claude", str(repo), "--add", "codegraph"]) == 0
+    assert sorted(servers(repo)) == ["codegraph", "ours"]
+    assert cli.main(["deploy", "claude", str(repo), "--remove", "codegraph"]) == 0
+    assert list(servers(repo)) == ["ours"]
+
+
+def test_tool_that_the_team_set_up_itself_is_not_replaced(tool, repo, capsys):
+    text = '{"mcpServers": {"codegraph": {"type": "stdio", "command": "team", "args": []}}}'
+    (repo / ".mcp.json").write_text(text)
+    assert cli.main(["deploy", "claude", str(repo), "--add", "codegraph", "--add", "my/skills/notes"]) == 1
+    assert "already has its own entry for codegraph" in capsys.readouterr().err
+    assert (repo / ".mcp.json").read_text() == text
+    assert sorted(p.name for p in repo.iterdir()) == [".git", ".mcp.json"]
+
+
+def test_same_entry_without_a_record_is_taken_over(tool, repo):
+    """For example after somebody deleted apm.yml and apm.lock.yaml."""
+    (repo / ".mcp.json").write_text(json.dumps({"mcpServers": {"codegraph": {"type": "stdio", **tool.server}}}))
+    assert cli.main(["deploy", "claude", str(repo), "--add", "codegraph"]) == 0
+
+
+def test_warns_when_git_hides_the_connection(tool, repo, capsys):
+    (repo / ".gitignore").write_text(".mcp.json\n")
+    assert cli.main(["deploy", "claude", str(repo), "--add", "codegraph"]) == 0
+    assert "hides .mcp.json" in capsys.readouterr().out
+
+
 # --- the real vendor packs ---
 
 @pytest.mark.network
@@ -283,5 +349,6 @@ def test_all_vendor_packs_and_a_clash(hub, repo, monkeypatch, harness):
     assert "mine" in (repo / skills_dir / "brainstorming/SKILL.md").read_text()
     # The answer is remembered, and everything still counts as installed.
     assert cli.main(["deploy", harness, str(repo), "--yes"]) == 0
-    assert len(Target(repo).installed(load_packs(), harness)) == 9
+    assert len(Target(repo).installed(load_packs(), harness)) == 10
+    assert list(servers(repo)) == ["codegraph"]
     assert not (repo / "apm_modules").exists()

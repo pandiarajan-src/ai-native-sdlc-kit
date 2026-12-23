@@ -23,6 +23,8 @@ class Item:
     skills: list[str]
     agents: list[str]
     needs: list[dict] = field(default_factory=list)
+    server: dict = field(default_factory=dict)  # how an agent starts it, for a pack that is a tool instead of skills
+    setup: dict = field(default_factory=dict)  # a command to run once in every clone, and the file it creates
     git: str = ""
     ref: str = ""
     version: str = ""

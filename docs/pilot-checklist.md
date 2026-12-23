@@ -15,6 +15,7 @@ Pilot repository: ____________  Developers: ____________  Start: ________  End: 
   ```
 
 - [ ] Say `y` when it offers to install OpenSpec
+- [ ] Leave [CodeGraph](../README.md#codegraph-a-tool-not-a-skill) out this week. Add it in week two, so you can tell what helped
 - [ ] In the pilot repository, run `openspec init --tools none` once. It adds only the `openspec/` folder
 - [ ] Commit everything and merge it with a pull request
 

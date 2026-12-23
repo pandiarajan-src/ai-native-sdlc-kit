@@ -44,7 +44,8 @@ def _copy_packs(packs: list[Item], folder: Path) -> None:
         _run(["git", "-C", str(copy), "config", "uploadpack.allowAnySHA1InWant", "true"])
 
     with ThreadPoolExecutor(4) as pool:
-        list(pool.map(copy_pack, packs))
+        # A tool comes from npm, so nothing is installed from its repository.
+        list(pool.map(copy_pack, [pack for pack in packs if not pack.server]))
 
 
 def _download_python(specs: list[str], system: str, folder: Path) -> None:

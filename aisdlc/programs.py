@@ -1,4 +1,5 @@
 """Programs that some packs need on each developer's machine: check them, and install them after asking."""
+import os
 import re
 import shutil
 import subprocess
@@ -159,3 +160,26 @@ def check(items: list[Item], ask, assume_yes: bool = False) -> bool:
     if failed:
         print(f"\nStill to do: {', '.join(need.program for need in failed)}. The skills that use them will not work until then.")
     return not failed
+
+
+def set_up(items: list[Item], path: Path, ask, assume_yes: bool = False) -> bool:
+    """Run what some packs need once in every clone, after asking. Return whether nothing is left to do."""
+    ready = True
+    for item in items:
+        if not item.setup or (path / item.setup["creates"]).exists():
+            continue
+        what, command = item.setup["what"], item.setup["run"]
+        shown = " ".join(command)
+        print(f"\n{item.name}: {what} is not made yet for this copy of the repository.")
+        program = shutil.which(command[0])
+        if not program:
+            print(f"First install {command[0]}, then run doctor again.")
+        elif not assume_yes and (ask is None or not ask(f"Make it now with: {shown} [Y/n] ")):
+            print(f"To make it, run doctor, or run this in {path}:\n  {shown}")
+        # DO_NOT_TRACK is a common way to ask a program not to send usage statistics.
+        elif subprocess.run([program, *command[1:]], cwd=path, env={**os.environ, "DO_NOT_TRACK": "1"}).returncode:
+            print(f"This command failed: {shown}")
+        else:
+            continue
+        ready = False
+    return ready

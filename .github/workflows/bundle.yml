@@ -67,13 +67,15 @@ jobs:
           if curl --silent --max-time 10 https://github.com > /dev/null; then echo "The network is not blocked"; exit 1; fi
           if python -c "import urllib.request as u; u.urlopen('https://pypi.org', timeout=10)" 2> /dev/null; then echo "The network is not blocked for Python"; exit 1; fi
           if npm view pnpm version --fetch-retries=0 --fetch-timeout=10000 2> /dev/null; then echo "The network is not blocked for npm"; exit 1; fi
-          packs="--add superpowers --add mattpocock --add anthropic --add ui-ux-pro-max --add ponytail --add graphify --add understand-anything --add impeccable --add openspec"
+          packs="--add superpowers --add mattpocock --add anthropic --add ui-ux-pro-max --add ponytail --add graphify --add understand-anything --add impeccable --add openspec --add codegraph"
           for harness in claude github-copilot; do python aisdlc-offline/aisdlc.py deploy $harness repo $packs; done
           test "$(ls repo/.claude/skills | wc -l)" -ge 100
           test "$(ls repo/.github/skills | wc -l)" -ge 100
           export PATH="$(cd ~ && pwd)/.local/bin:$PATH"
           python aisdlc-offline/aisdlc.py doctor repo --yes
           python aisdlc-offline/aisdlc.py doctor repo
+          grep -q '"codegraph"' repo/.mcp.json
+          test -f repo/.codegraph/codegraph.db
           END
       - name: Use it with the network blocked (Linux)
         if: runner.os == 'Linux'

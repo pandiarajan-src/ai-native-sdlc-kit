@@ -3,6 +3,7 @@
 # To move to newer versions, run: python aisdlc.py sync
 # After changing a ref by hand or adding a pack, run: python aisdlc.py catalog --update
 # In needs, {version} stands for the version of the pack.
+# A pack with a server is a tool for the agent instead of skills. APM writes it to .mcp.json in the repository.
 packs:
   - id: superpowers
     name: Superpowers
@@ -84,3 +85,22 @@ packs:
     needs:
       - {program: node, version: 22.20.0, how: "https://nodejs.org"}
       - {program: openspec, version: "{version}", install: [[npm, install, -g, "@fission-ai/openspec@{version}"]]}
+
+  - id: codegraph
+    name: CodeGraph
+    git: https://github.com/colbymchenry/codegraph.git
+    version: v1.6.7
+    ref: 1dd70eb2f9987e2110f8962557f467f6107a94ae
+    server:
+      command: codegraph
+      args: [serve, --mcp, --no-telemetry]
+      alwaysLoad: true   # Claude otherwise sees only the name of the tool until it searches for it
+    needs:
+      - program: codegraph
+        version: "{version}"
+        install: [[npm, install, -g, "@colbymchenry/codegraph@{version}"]]
+        how: "install Node.js first (https://nodejs.org), then run doctor again"
+    setup:   # once in every clone, because Git does not carry the result
+      what: the code map
+      creates: .codegraph/codegraph.db
+      run: [codegraph, init, --local-only, --yes]

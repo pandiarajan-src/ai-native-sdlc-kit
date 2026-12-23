@@ -171,5 +171,10 @@
       "openspec-verify-change"
     ],
     "agents": []
+  },
+  "codegraph": {
+    "ref": "1dd70eb2f9987e2110f8962557f467f6107a94ae",
+    "skills": [],
+    "agents": []
   }
 }

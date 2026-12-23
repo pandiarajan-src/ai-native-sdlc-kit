@@ -108,6 +108,8 @@ def report(updates: list[Update], problems: list[str], clashes: list[str]) -> st
                   for u in updates]
         for u in updates:
             details = [f"- `{line}`" for line in u.names()] + [f"- script changed: `{f}`" for f in u.scripts[:20]]
+            if u.new.server:
+                details.append(f"- this pack is a program (`{u.new.server['command']}`), so read its release notes too")
             if len(u.scripts) > 20:
                 details.append(f"- and {len(u.scripts) - 20} more scripts")
             if details:

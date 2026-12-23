@@ -113,6 +113,30 @@ def test_doctor_reads_the_repository(bin, tmp_path, capsys, monkeypatch):
         cli.main(["doctor", str(tmp_path)])
 
 
+def test_setup_runs_once_per_clone_after_asking(bin, tmp_path, capsys):
+    demo = item(setup={"what": "the map", "creates": ".map/db", "run": ["demo-map", "init"]})
+    assert not programs.set_up([demo], tmp_path, None, assume_yes=True)
+    assert "First install demo-map" in capsys.readouterr().out
+    bin("demo-map", 'mkdir .map; echo "$1 $DO_NOT_TRACK" > .map/db')
+    assert not programs.set_up([demo], tmp_path, None)
+    assert not programs.set_up([demo], tmp_path, lambda _: False)
+    assert not (tmp_path / ".map").exists()
+    assert programs.set_up([demo], tmp_path, lambda _: True)
+    assert (tmp_path / ".map/db").read_text() == "init 1\n"
+    assert programs.set_up([demo], tmp_path, None)
+
+
+def test_doctor_is_not_happy_until_the_setup_ran(bin, tmp_path, capsys):
+    (tmp_path / "apm.yml").write_text("name: x\ntargets: [claude]\ndependencies:\n  mcp:\n    - name: codegraph\n      registry: false\n")
+    version = next(p for p in load_packs() if p.id == "codegraph").version
+    bin("codegraph", f'[ "$1" = --version ] && echo {version} && exit; mkdir .codegraph; touch .codegraph/codegraph.db')
+    with pytest.raises(SystemExit):
+        cli.main(["doctor", str(tmp_path)])
+    assert "codegraph init --local-only" in capsys.readouterr().out
+    assert cli.main(["doctor", str(tmp_path), "--yes"]) == 0
+    assert "Everything is ready" in capsys.readouterr().out
+
+
 def test_every_need_in_the_catalog_is_complete():
     for need in programs.collect(load_packs()):
         assert need.how or need.install or need.steps
