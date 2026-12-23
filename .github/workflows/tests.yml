@@ -1,5 +1,8 @@
 name: Tests
 
+# No macOS: GitHub often has no free Mac machines, and Linux covers most of the same behaviour.
+# Use docs/manual-tests.md to check macOS by hand.
+
 on:
   push:
     branches: [main]
@@ -14,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
         tests: [quick, network]   # network installs all vendor packs
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -31,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
