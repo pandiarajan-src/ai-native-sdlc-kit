@@ -31,7 +31,7 @@ Start a skill by name. Do not wait for Copilot to pick one by itself.
 - [ ] **New feature:** `/brainstorming` for the idea, then `/openspec-propose` for the plan, then `/openspec-apply-change` to build it
 - [ ] **Bug:** `/systematic-debugging` and paste the error
 - [ ] **Before a pull request:** `/verification-before-completion`
-- [ ] **By day 3, one skill of your own:** put your review rules in `my/skills/team-review/SKILL.md` in the hub ([how](../my/skills/README.md)). Run the deploy command again with `--add my/skills/team-review`
+- [ ] **By day 3, one skill of your own:** replace the starter rules in `my/skills/team-review/SKILL.md` in the hub with your own ([how](../my/skills/README.md)). Run the deploy command again with `--add my/skills/team-review`
 
 Add a line each time you use a skill:
 
