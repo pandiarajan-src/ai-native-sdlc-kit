@@ -94,6 +94,7 @@ That machine must already have Git 2.45+ and Python 3.11.9 to 3.14. OpenSpec and
 
 - **A damaged or changed bundle** is refused. Compare the SHA-256 that `bundle` prints to check the zip after copying.
 - **Your own skills** in `my/` come along, and you can still edit them there.
+- **Skills that use the internet themselves**, for example to search the web, still cannot do that part.
 - **Updates** need a network: run `sync`, then make a new bundle.
 
 ## What lands in your repository
