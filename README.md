@@ -92,3 +92,5 @@ The offline bundle for restricted networks.
 uv run pytest               # quick tests
 uv run pytest -m network    # installs all vendor packs for both harnesses
 ```
+
+The steps to test by hand are in [docs/manual-tests.md](docs/manual-tests.md).
