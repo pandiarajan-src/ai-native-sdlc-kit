@@ -1,6 +1,6 @@
 # ai-native-sdlc-kit
 
-Pick AI skills and agents from one menu and put them into any repository, for Claude or GitHub Copilot.
+Pick AI skills, agents and tools from one menu and put them into any repository, for Claude or GitHub Copilot.
 
 Think of a shop counter: this hub holds the menu and your own recipes. [Microsoft APM](https://github.com/microsoft/apm) is the delivery company that fetches everything else.
 
@@ -37,12 +37,31 @@ To undo a deploy, run it again and untick everything, or delete the changes with
 - **Skills left from an earlier run?** It shows them and asks whether to delete them. This happens when a `.gitignore` rule hides `.claude/`, because cleaning with Git skips ignored files.
 - **Harness folder ignored by Git?** It warns you that your team will not get the skills.
 - **Program missing or too old?** It shows the exact command and asks before installing. Node.js, Python and uv you install yourself.
-- **Vendor hooks and servers?** They are not installed. They can run code by themselves, so approve them on purpose with `apm approve`.
+- **Vendor hooks and servers?** The ones hidden inside a pack are not installed. They can run code by themselves, so approve them on purpose with `apm approve`. CodeGraph is a server too, but you tick it yourself.
+
+## CodeGraph: a tool, not a skill
+
+The other packs are recipe books. CodeGraph is a kitchen appliance: it has to be plugged in. It keeps a map of your code on your own machine, so the agent asks one question instead of opening many files.
+
+| Step | How often | How |
+| --- | --- | --- |
+| Connect the agent | Once per repository | Tick CodeGraph in `deploy`, then commit `.mcp.json` |
+| Install the program and build the map | Once per developer and clone | `python3 aisdlc.py doctor PATH`, and say yes |
+| Trust it | Once per clone | Restart the agent and say yes when it asks about the folder or the server |
+
+The map is in `.codegraph/`. Git ignores it, and it updates itself while the agent runs.
+
+- **Claude and Copilot share `.mcp.json`.** Connect it for one, and the other sees it too.
+- **VS Code** reads that file in its Copilot mode, not in the older Local mode.
+- **JetBrains** does not read it. Each developer runs `codegraph install --target=copilot-jetbrains` once.
+- **Graphify and Understand-Anything** also map code. Pick one of the three per repository.
+- **Usage statistics** are off when the agent or `doctor` starts it. To turn them off for commands you type yourself, run `codegraph telemetry off`.
 
 ## Without the menu
 
 ```bash
 python3 aisdlc.py deploy claude PATH --add superpowers --add my/skills/api-review
+python3 aisdlc.py deploy claude PATH --add codegraph
 python3 aisdlc.py deploy claude PATH --remove ponytail
 python3 aisdlc.py deploy claude PATH --add superpowers --keep brainstorming=superpowers
 python3 aisdlc.py deploy claude PATH --add openspec --dry-run
@@ -69,7 +88,7 @@ On GitHub this runs every Monday and opens a pull request. For that, turn on "Al
 
 - **Previews** such as `v2.0.0-beta.1` are never offered.
 - **A tag that moved** to another commit is refused, because the vendor changed something you already approved.
-- **A new version that installs no skills** stays out. The other packs still update.
+- **A new version of a skill pack that installs no skills** stays out. The other packs still update.
 
 ## Machines with no network
 
@@ -81,7 +100,7 @@ Like packing a lunch box at home: everything goes in where there is a network, a
 python3 aisdlc.py bundle --for windows        # or linux, macos
 ```
 
-**2. Copy the zip** to the other machine (about 320 MB) and unzip it. On Windows use a short folder such as `C:\aisdlc`.
+**2. Copy the zip** to the other machine (about 390 MB) and unzip it. On Windows use a short folder such as `C:\aisdlc`.
 
 **3. Run it from there** as usual. The menu, the checks and the program installs all work:
 
@@ -90,7 +109,7 @@ py aisdlc.py deploy claude C:\code\payments-api
 py aisdlc.py doctor C:\code\payments-api
 ```
 
-That machine must already have Git 2.45+ and Python 3.11.9 to 3.14. OpenSpec and Understand-Anything also need Node.js 22.20+. The bundles are for 64-bit Intel/AMD on Windows and Linux, and for Apple silicon on a Mac.
+That machine must already have Git 2.45+ and Python 3.11.9 to 3.14. OpenSpec and Understand-Anything also need Node.js 22.20+, and CodeGraph needs any Node.js that has npm. The bundles are for 64-bit Intel/AMD on Windows and Linux, and for Apple silicon on a Mac.
 
 - **A damaged or changed bundle** is refused. Compare the SHA-256 that `bundle` prints to check the zip after copying.
 - **Your own skills** in `my/` come along, and you can still edit them there.
@@ -102,6 +121,7 @@ That machine must already have Git 2.45+ and Python 3.11.9 to 3.14. OpenSpec and
 | Path | What it is |
 | --- | --- |
 | `.claude/` or `.github/` | The skills and agents, in `skills/` and `agents/` |
+| `.mcp.json` | How the agent starts CodeGraph, only if you picked it. Your own entries stay |
 | `apm.yml`, `apm.lock.yaml` | What was chosen, and the exact versions |
 | `.gitattributes` | Marks the installed files as generated, so GitHub folds them in reviews |
 | `.aisdlc/` | Copies of your own skills, and your answers about clashes |

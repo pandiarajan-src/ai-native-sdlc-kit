@@ -108,6 +108,16 @@ def test_sync_updates_the_catalog_and_reports(hub, vendor, tmp_path):
         assert part in text
 
 
+def test_tool_without_skills_can_update(hub, vendor, monkeypatch, tmp_path):
+    file = hub / "catalog.yaml"
+    file.write_text(file.read_text().split("  - id: moved")[0] + "    server: {command: demo}\n")
+    monkeypatch.setattr(cli, "read_contents", lambda packs, _: {p.id: {"skills": [], "agents": []} for p in packs})
+    vendor("SKILL.md", "v1.1.0")
+    assert cli.main(["sync", "--yes", "--report", str(tmp_path / "report.md")]) == 0
+    assert load_packs(hub)[0].version == "v1.1.0"
+    assert "this pack is a program (`demo`)" in (tmp_path / "report.md").read_text()
+
+
 def test_sync_without_yes_changes_nothing(hub, vendor, monkeypatch):
     vendor("SKILL.md", "v1.1.0")
     monkeypatch.setattr(cli.sys.stdin, "isatty", lambda: False, raising=False)

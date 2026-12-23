@@ -46,7 +46,7 @@ jobs:
         with:
           node-version: "24"
       - run: git init --quiet ../target
-      - run: python aisdlc.py deploy claude ../target --add openspec --add graphify --add understand-anything
+      - run: python aisdlc.py deploy claude ../target --add openspec --add graphify --add understand-anything --add codegraph
       - run: python -m pip install --quiet pipx
       - name: Give pipx a private folder, because the shared one on GitHub's Linux machines is locked
         shell: bash

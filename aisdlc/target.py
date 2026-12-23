@@ -72,6 +72,11 @@ def _entry_owner(entry) -> str:
     return "/".join(filter(None, [repo, path])).rstrip("/").lower()
 
 
+def _server_name(entry) -> str:
+    """The name of a server that apm.yml describes in full. Servers from a public list are never the hub's."""
+    return str(entry.get("name")) if isinstance(entry, dict) and entry.get("registry") is False else ""
+
+
 class Target:
     def __init__(self, path: Path):
         self.path = path
@@ -82,6 +87,10 @@ class Target:
     @property
     def entries(self) -> list:
         return (self.data.get("dependencies") or {}).get("apm") or []
+
+    @property
+    def servers(self) -> list:
+        return (self.data.get("dependencies") or {}).get("mcp") or []
 
     @property
     def targets(self) -> list[str]:
@@ -96,7 +105,21 @@ class Target:
 
     def installed(self, items: list[Item], harness: str) -> set[str]:
         owners = {_entry_owner(entry) for entry in self.entries if HARNESSES[harness][0] in self._entry_targets(entry)}
-        return {item.id for item in items if item.owner in owners}
+        servers = {_server_name(entry) for entry in self.servers if HARNESSES[harness][0] in self._entry_targets(entry)}
+        return {item.id for item in items if (item.id in servers if item.server else item.owner in owners)}
+
+    def foreign_servers(self, items: list[Item]) -> list[str]:
+        """Tools that .mcp.json already starts in another way, set up by somebody else. APM refuses to replace those."""
+        file, tools = self.path / ".mcp.json", [item for item in items if item.server]
+        if not tools or not file.exists():
+            return []
+        try:
+            servers = json.loads(file.read_text(encoding="utf-8")).get("mcpServers") or {}
+        except (ValueError, AttributeError):
+            raise HubError(f"{file} is not valid. Fix it first, because the hub has to add to it.") from None
+        ours = {name for harness in HARNESSES for name in self.installed(tools, harness)}
+        return [item.id for item in tools if item.id in servers and item.id not in ours
+                and any(servers[item.id].get(key) != value for key, value in item.server.items())]
 
     def _from_lock(self, items: list[Item]) -> set[str]:
         """Files the hub installed, as recorded in apm.lock.yaml."""
@@ -143,10 +166,11 @@ class Target:
         return sorted(p for file, p in found.items()
                       if not {file, p.relative_to(self.path).as_posix()} & known)
 
-    def ignored_by_git(self, harness: str) -> list[str]:
-        """Which of the folders this harness uses are hidden from the team by a .gitignore rule."""
+    def ignored_by_git(self, harness: str, servers: bool = False) -> list[str]:
+        """Which of the folders and files this harness uses are hidden from the team by a .gitignore rule."""
         _, skills_dir, _, agents_dir, suffix = HARNESSES[harness]
-        probes = {f"{skills_dir}/any/SKILL.md": skills_dir, f"{agents_dir}/any{suffix}": agents_dir}
+        probes = {f"{skills_dir}/any/SKILL.md": skills_dir, f"{agents_dir}/any{suffix}": agents_dir,
+                  **({".mcp.json": ".mcp.json"} if servers else {})}
         return [probes[p] for p in probes if p in self._git_ignored(probes)]
 
     def _git_ignored(self, paths) -> set[str]:
@@ -249,7 +273,7 @@ class Target:
             elif others[id(entry)]:
                 # Another harness uses this one too. Leave its choice alone, at the version in the catalog.
                 entries.append({**entry, **({} if item.mine else {"ref": item.ref}), "targets": others[id(entry)]})
-        for item in chosen:
+        for item in (i for i in chosen if not i.server):
             if item.mine:
                 entries.append({"path": f"./.aisdlc/{item.id}", "targets": [this]})
                 continue
@@ -264,5 +288,21 @@ class Target:
         if not isinstance(data.get("dependencies"), dict):
             data["dependencies"] = {}
         data["dependencies"]["apm"] = entries
+        servers = self._server_entries(this, items, chosen)
+        if servers != self.servers:
+            data["dependencies"]["mcp"] = servers
+            if not servers:
+                del data["dependencies"]["mcp"]
         with self.manifest.open("w", encoding="utf-8", newline="\n") as file:
             yaml.dump(data, file)
+
+    def _server_entries(self, this: str, items: list[Item], chosen: list[Item]) -> list:
+        """The servers for apm.yml: those of the repository as they are, and one entry per tool of the hub."""
+        tools = {item.id: item for item in items if item.server}
+        others = {_server_name(entry): [t for t in self._entry_targets(entry) if t != this] for entry in self.servers}
+        entries = [entry for entry in self.servers if _server_name(entry) not in tools]
+        for item in tools.values():
+            targets = others.get(item.id, []) + ([this] if item in chosen else [])
+            if targets:
+                entries.append({"name": item.id, "registry": False, "transport": "stdio", **item.server, "targets": targets})
+        return entries

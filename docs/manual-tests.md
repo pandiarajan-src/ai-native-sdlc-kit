@@ -1,10 +1,10 @@
 # Manual tests
 
-Eight checks, about 30 minutes, in a throwaway repository. Run them before a release or after a big change.
+Nine checks, about 35 minutes, in a throwaway repository. Run them before a release or after a big change.
 
 Run every command from the hub folder unless it says otherwise. On Windows use Git Bash, and `py` instead of `python3`.
 
-The skill counts are for the versions in the catalog on 22 December 2026. They can change after a vendor update.
+The skill counts are for the versions in the catalog on 23 December 2026. They can change after a vendor update.
 
 ## Setup
 
@@ -44,7 +44,7 @@ printf -- '---\nname: brainstorming\ndescription: Use when the user wants ideas.
 python3 aisdlc.py deploy claude ~/aisdlc-test/shop
 ```
 
-Type `1 10`, then `A`. At the warning choose `2` (yours), then `y`. Say `n` to OpenSpec if asked.
+Type `1 11`, then `A`. At the warning choose `2` (yours), then `y`. Say `n` to OpenSpec if asked.
 
 - [ ] The plan says "Superpowers, without brainstorming"
 - [ ] `.claude/skills/brainstorming/SKILL.md` is your version
@@ -62,7 +62,7 @@ The automatic tests cannot check this one.
 python3 aisdlc.py deploy claude ~/aisdlc-test/shop
 ```
 
-Type `1 2 10`, then `A`, then `y`. Say `n` to OpenSpec if asked.
+Type `1 2 11`, then `A`, then `y`. Say `n` to OpenSpec if asked.
 
 - [ ] `.claude/skills` has only the 13 OpenSpec skills
 - [ ] `.github/skills` still has 15
@@ -134,6 +134,22 @@ Type `1 9`, then `A`, then `y`. Say `y` if it offers to install OpenSpec.
 - [ ] `python3 aisdlc-offline/aisdlc.py sync` says that this is a bundle for machines with no network
 
 Turn the network on again and go back to the hub folder.
+
+## 9. CodeGraph
+
+```bash
+python3 aisdlc.py deploy github-copilot ~/aisdlc-test/shop
+```
+
+Type `10`, then `A`, then `y`. Say `y` when it offers to install `codegraph` and to make the code map.
+
+- [ ] `.mcp.json` has an entry `codegraph`
+- [ ] `git -C ~/aisdlc-test/shop status --short` does not list `.codegraph`
+- [ ] **Copilot:** open the folder in VS Code or Copilot CLI, trust it, and ask "Use codegraph to explain this repository". It calls `codegraph_explore`
+- [ ] **Claude:** open Claude Code there and approve `codegraph`. `/mcp` shows it as connected
+- [ ] Run the deploy command again and untick `10`. The entry is gone from `.mcp.json`
+
+A real repository shows more than this almost empty one, so try it there too.
 
 ## Clean up
 

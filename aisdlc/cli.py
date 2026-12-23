@@ -25,7 +25,8 @@ def show_menu(items: list[Item], ticked: set[str]) -> None:
     print("\nVendor packs (whole repo)")
     for number, item in enumerate(items, 1):
         if not item.mine:
-            size = count(len(item.skills), "skill") + (f", {count(len(item.agents), 'agent')}" if item.agents else "")
+            size = "1 tool" if item.server else count(len(item.skills), "skill")
+            size += f", {count(len(item.agents), 'agent')}" if item.agents else ""
             needs = f"   needs: {', '.join(n['program'] for n in item.needs)}" if item.needs else ""
             line(number, item, f"{str(item.version):<12} {size}{needs}")
     print("\nMy skills and agents (pick any)")
@@ -145,6 +146,9 @@ def deploy(args: argparse.Namespace) -> None:
     existing = target.existing_names(args.harness, items, delete)
     chosen, left_out, choices = clashes.resolve(
         wanted, existing, make_decider(items, keep, target.load_choices().get(args.harness, {}), interactive))
+    if foreign := target.foreign_servers(chosen):
+        raise HubError(f"Nothing was installed. .mcp.json already has its own entry for {', '.join(foreign)}."
+                       " Delete that entry to let the hub manage it, or leave the pack out.")
     if not chosen and not before and not delete:
         print("Nothing selected, so nothing to do.")
         return
@@ -165,7 +169,7 @@ def deploy(args: argparse.Namespace) -> None:
         names = [item.name for item in items if item.id in target.installed([item], other)]
         if other != args.harness and names:
             print(f"Not touched, installed for {other}: {', '.join(names)}")
-    if hidden := target.ignored_by_git(args.harness):
+    if hidden := target.ignored_by_git(args.harness, any(item.server for item in chosen)):
         print(f"Warning: a Git ignore rule hides {' and '.join(hidden)}. Your team will not get what is installed there.")
     if args.dry_run:
         print("Dry run: nothing was changed.")
@@ -176,11 +180,15 @@ def deploy(args: argparse.Namespace) -> None:
     print("\nInstalling with Microsoft APM. The first download can take a couple of minutes ...", flush=True)
     target.deploy(args.harness, items, chosen, left_out, choices, args.verbose, delete)
     skills = sum(len(item.skills) - len(left_out.get(item.id, ())) for item in chosen)
-    print(f"Done: {count(skills, 'skill')} and {count(sum(len(i.agents) for i in chosen), 'agent')} in place."
+    names = ", ".join(item.name for item in chosen if item.server)
+    print(f"Done: {count(skills, 'skill')} and {count(sum(len(i.agents) for i in chosen), 'agent')} in place"
+          f"{f', and {names} connected in .mcp.json' if names else ''}."
           " Review the changes and commit them so your team gets them.")
+    ask = yes_or_no if interactive else None
     if any(item.needs for item in chosen):
         print("\nPrograms these packs need on this machine:")
-        programs.check(chosen, yes_or_no if interactive else None)
+        programs.check(chosen, ask)
+    programs.set_up(chosen, path, ask)
 
 
 def doctor(args: argparse.Namespace) -> None:
@@ -194,7 +202,9 @@ def doctor(args: argparse.Namespace) -> None:
         print("The packs in this repository need no programs.")
         return
     print("Programs the packs in this repository need on this machine:")
-    if not programs.check(installed, yes_or_no if sys.stdin.isatty() else None, args.yes):
+    ask = yes_or_no if sys.stdin.isatty() else None
+    ready = programs.check(installed, ask, args.yes)
+    if not programs.set_up(installed, path, ask, args.yes) or not ready:
         raise SystemExit(1)
     print("\nEverything is ready.")
 
@@ -208,6 +218,8 @@ def read_contents(packs: list[Item], verbose: bool) -> dict:
     contents = {pack.id: {"ref": pack.ref, "skills": set(), "agents": set()} for pack in packs}
     owners = {pack.owner: pack.id for pack in packs}
     for deployed in lock["deployments"]:
+        if deployed["target"] == "mcp":
+            continue
         _, kind, name, *_ = deployed["value"].split("/")
         contents[owners[deployed["active_owner"].lower()]][kind].add(name.removesuffix(".md") if kind == "agents" else name)
     return {pack: {"ref": c["ref"], "skills": sorted(c["skills"]), "agents": sorted(c["agents"])} for pack, c in contents.items()}
@@ -221,7 +233,7 @@ def catalog(args: argparse.Namespace) -> None:
     for pack in packs:
         found = contents[pack.id]
         print(f"  {pack.name:<24} {len(found['skills']):>3} skills {len(found['agents']):>3} agents")
-        if not found["skills"]:
+        if not found["skills"] and not pack.server:
             raise HubError(f"{pack.name} installed no skills. Check its path in catalog.yaml.")
     if args.update:
         save_contents(contents)
@@ -259,7 +271,7 @@ def sync(args: argparse.Namespace) -> None:
         for update in updates:
             try:
                 found = read_contents([update.new], args.verbose)[update.new.id]
-                if not found["skills"]:
+                if not found["skills"] and not update.new.server:
                     raise HubError("the new version installs no skills. Its folders may have moved")
             except HubError as error:
                 problems.append(f"{update.old.name} {update.new.version}: {error}")
