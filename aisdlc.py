@@ -2,7 +2,9 @@
 """Start the hub on Windows, macOS or Linux: python aisdlc.py deploy claude PATH
 
 Uses uv when present, otherwise sets up a local .venv on the first run. Only needs the standard library.
+In a bundle for machines with no network, everything comes from the offline folder.
 """
+import hashlib
 import os
 import shutil
 import subprocess
@@ -12,6 +14,7 @@ HUB = os.path.dirname(os.path.abspath(__file__))
 VENV = os.path.join(HUB, ".venv")
 WINDOWS = os.name == "nt"
 VENV_PYTHON = os.path.join(VENV, "Scripts" if WINDOWS else "bin", "python.exe" if WINDOWS else "python")
+OFFLINE = os.path.join(HUB, "offline")
 CHECK = "import sys; sys.exit(sys.version_info < (3, 11))"
 
 
@@ -26,6 +29,27 @@ def find_python():
     sys.exit("aisdlc needs Python 3.11 or newer, or uv (https://docs.astral.sh/uv/).")
 
 
+def check_bundle():
+    """Stop when a file of the bundle is missing or changed."""
+    wrong = []
+    with open(os.path.join(OFFLINE, "SHA256SUMS"), encoding="utf-8") as sums:
+        for line in sums:
+            wanted, name = line.rstrip("\n").split("  ", 1)
+            digest = hashlib.sha256()
+            try:
+                with open(os.path.join(HUB, *name.split("/")), "rb") as file:
+                    for block in iter(lambda: file.read(1 << 20), b""):
+                        digest.update(block)
+            except OSError:
+                wrong.append(name + " (missing)")
+                continue
+            if digest.hexdigest() != wanted:
+                wrong.append(name + " (changed)")
+    if wrong:
+        sys.exit("This bundle is damaged, so nothing was run. Copy and unzip it again, into a short path such as C:\\aisdlc.\n  "
+                 + "\n  ".join(wrong[:10]))
+
+
 def prepare_venv():
     """Create .venv, or refresh it after pyproject.toml changed."""
     with open(os.path.join(HUB, "pyproject.toml"), "rb") as file:
@@ -35,17 +59,21 @@ def prepare_venv():
         with open(stamp, "rb") as file:
             if file.read() == wanted:
                 return
+    source = ["--editable", HUB]
+    if os.path.isdir(OFFLINE):
+        check_bundle()
+        source += ["uv", "--no-index", "--find-links", os.path.join(OFFLINE, "python")]
     print("Setting up .venv, this takes a minute ...", file=sys.stderr, flush=True)
     if not os.path.exists(VENV_PYTHON):
         subprocess.check_call([find_python(), "-m", "venv", VENV])
-    subprocess.check_call([VENV_PYTHON, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--editable", HUB])
+    subprocess.check_call([VENV_PYTHON, "-m", "pip", "install", "--quiet", "--disable-pip-version-check"] + source)
     with open(stamp, "wb") as file:
         file.write(wanted)
 
 
 def main():
     uv = shutil.which("uv")
-    if uv:
+    if uv and not os.path.isdir(OFFLINE):
         command = [uv, "run", "--quiet", "--no-dev", "--project", HUB, "python", "-m", "aisdlc.cli"]
     else:
         try:

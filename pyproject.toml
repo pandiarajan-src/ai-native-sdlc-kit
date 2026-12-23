@@ -3,7 +3,7 @@ name = "ai-native-sdlc-kit"
 version = "0.1.0"
 description = "Deploy chosen AI skills and agents into any repository, for Claude and GitHub Copilot."
 requires-python = ">=3.11"
-dependencies = ["apm-cli==1.0.0", "ruamel.yaml>=0.18"]
+dependencies = ["apm-cli==1.0.0", "pip>=24", "ruamel.yaml>=0.18"]
 
 [project.scripts]
 aisdlc = "aisdlc.cli:main"

@@ -1,4 +1,4 @@
-"""Command line for the hub: aisdlc deploy, aisdlc doctor, aisdlc sync, aisdlc catalog."""
+"""Command line for the hub: aisdlc deploy, aisdlc doctor, aisdlc sync, aisdlc bundle, aisdlc catalog."""
 import argparse
 import json
 import sys
@@ -7,7 +7,8 @@ from pathlib import Path
 
 from ruamel.yaml import YAML
 
-from . import clashes, programs
+from . import bundle as bundles
+from . import clashes, offline, programs
 from . import sync as vendors
 from .hub import HUB, HubError, Item, load_mine, load_packs
 from .target import HARNESSES, Target, is_git_repo
@@ -286,6 +287,12 @@ def sync(args: argparse.Namespace) -> None:
         raise SystemExit(1)
 
 
+def bundle(args: argparse.Namespace) -> None:
+    print(f"Making a bundle for {args.system}. This takes a few minutes and downloads a few hundred MB:", flush=True)
+    bundles.make(load_packs(), args.system, Path(args.output).expanduser().resolve())
+    print("Unzip it on the other machine and run aisdlc.py from there, as usual.")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="aisdlc", description="Deploy AI skills and agents into a repository.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -312,6 +319,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("-v", "--verbose", action="store_true", help="show everything APM prints")
     p.set_defaults(run=sync)
 
+    p = commands.add_parser("bundle", help="make a zip for a machine that has no network")
+    p.add_argument("--for", dest="system", choices=sorted(bundles.SYSTEMS), required=True, help="the system of that machine")
+    p.add_argument("--output", default=".", metavar="FOLDER", help="where to put the zip (default: this folder)")
+    p.set_defaults(run=bundle)
+
     p = commands.add_parser("catalog", help="check that every vendor pack still installs")
     p.add_argument("--update", action="store_true", help="save the list of skills and agents in each pack")
     p.add_argument("-v", "--verbose", action="store_true", help="show everything APM prints")
@@ -319,6 +331,9 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     try:
+        if offline.active() and args.run not in (deploy, doctor):
+            raise HubError(f"This is a bundle for machines with no network. Run {args.command} where there is one, then make a new bundle.")
+        offline.start()
         args.run(args)
     except HubError as error:
         print(f"\nError: {error}", file=sys.stderr)

@@ -1,0 +1,92 @@
+name: Bundle
+
+# Makes the no-network bundles, then uses them on machines where the network is blocked.
+on:
+  push:
+    branches: [main]
+    paths: ["aisdlc/**", "aisdlc.py", "catalog*", "pyproject.toml", ".github/workflows/bundle.yml"]
+  pull_request:
+    paths: ["aisdlc/**", "aisdlc.py", "catalog*", "pyproject.toml", ".github/workflows/bundle.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  make:
+    strategy:
+      matrix:
+        system: [linux, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0   # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce   # v7.2.0
+        with:
+          node-version: "24"
+      - run: python aisdlc.py bundle --for ${{ matrix.system }} --output out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        with:
+          name: bundle-${{ matrix.system }}
+          path: out/*.zip
+          compression-level: 0
+          retention-days: 3
+
+  use:
+    needs: make
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {system: linux, os: ubuntu-latest, python: "3.12"}
+          - {system: windows, os: windows-latest, python: "3.13"}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # No checkout: the bundle has to be enough.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0   # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce   # v7.2.0
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
+        with:
+          name: bundle-${{ matrix.system }}
+      - run: python -m zipfile -e aisdlc-*.zip . && git init --quiet repo
+      - name: Write the test
+        run: |
+          cat > use.sh <<'END'
+          set -euo pipefail
+          if curl --silent --max-time 10 https://github.com > /dev/null; then echo "The network is not blocked"; exit 1; fi
+          if python -c "import urllib.request as u; u.urlopen('https://pypi.org', timeout=10)" 2> /dev/null; then echo "The network is not blocked for Python"; exit 1; fi
+          if npm view pnpm version --fetch-retries=0 --fetch-timeout=10000 2> /dev/null; then echo "The network is not blocked for npm"; exit 1; fi
+          packs="--add superpowers --add mattpocock --add anthropic --add ui-ux-pro-max --add ponytail --add graphify --add understand-anything --add impeccable --add openspec"
+          for harness in claude github-copilot; do python aisdlc-offline/aisdlc.py deploy $harness repo $packs; done
+          test "$(ls repo/.claude/skills | wc -l)" -ge 100
+          test "$(ls repo/.github/skills | wc -l)" -ge 100
+          export PATH="$(cd ~ && pwd)/.local/bin:$PATH"
+          python aisdlc-offline/aisdlc.py doctor repo --yes
+          python aisdlc-offline/aisdlc.py doctor repo
+          END
+      - name: Use it with the network blocked (Linux)
+        if: runner.os == 'Linux'
+        run: sudo unshare --net sudo --user "$USER" env "PATH=$PATH" "HOME=$HOME" bash use.sh
+      - name: Block the network (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Set-NetFirewallProfile -All -Enabled True
+          $programs = @((Get-Command python, node, curl.exe -All).Source) + (Get-ChildItem "C:\Program Files\Git" -Recurse -Include git.exe, git-remote-https.exe, curl.exe, ssh.exe).FullName
+          foreach ($program in $programs | Sort-Object -Unique) {
+            New-NetFirewallRule -DisplayName "block $program" -Direction Outbound -Program $program -Action Block | Out-Null
+          }
+      - name: Use it with the network blocked (Windows)
+        if: runner.os == 'Windows'
+        run: bash use.sh

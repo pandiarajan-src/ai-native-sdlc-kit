@@ -11,6 +11,7 @@ from pathlib import Path
 
 from ruamel.yaml import YAML
 
+from . import offline
 from .hub import HubError, Item
 
 # harness name -> (APM target, folder skills go to, other skill folders it reads, agents folder, agent suffix)
@@ -35,6 +36,8 @@ def run_apm(path: Path, *args: str, verbose: bool = False) -> None:
     command = str(apm) if apm.exists() else shutil.which("apm")
     if not command:
         raise HubError("Microsoft APM is not installed. Run the hub through aisdlc.py, which installs it.")
+    if offline.active():
+        offline.check_git()
     # Outside CI, APM also writes private copies for any other harness it notices on this machine.
     env = {**os.environ, "CI": "true"}
     if verbose:

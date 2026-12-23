@@ -6,6 +6,7 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import offline
 from .hub import HubError, Item
 
 MARKER = ".aisdlc-ref"  # in a folder we built: the commit it came from
@@ -74,9 +75,11 @@ def commands(need: Need) -> list[list[str]]:
 
 
 def _run(command: list[str], folder: Path | None = None) -> None:
+    shown = " ".join(command)
+    command = offline.adapt(command)
     # The full path matters on Windows, where npm and pnpm are .cmd files.
     if subprocess.run([shutil.which(command[0]) or command[0], *command[1:]], cwd=folder).returncode:
-        raise HubError(f"This command failed: {' '.join(command)}")
+        raise HubError(f"This command failed: {shown}")
 
 
 def install(need: Need) -> None:
@@ -97,6 +100,14 @@ def install(need: Need) -> None:
     (folder / MARKER).write_text(pack.ref + "\n", encoding="utf-8")
     for step in need.steps:
         _run(step, folder)
+
+
+def _path_hint(steps: list[list[str]]) -> str:
+    """uv puts programs in a folder that may not be on the PATH yet."""
+    if steps[0][0] != "uv":
+        return ""
+    folder = subprocess.run([shutil.which("uv"), "tool", "dir", "--bin"], capture_output=True, text=True, encoding="utf-8").stdout.strip()
+    return f". If that does not help, add this folder to your PATH: {folder}"
 
 
 def check(items: list[Item], ask, assume_yes: bool = False) -> bool:
@@ -142,7 +153,7 @@ def check(items: list[Item], ask, assume_yes: bool = False) -> bool:
                     print(f"{need.program} is ready.")
                     continue
                 if wrong == "missing" and not need.folder:
-                    wrong = "installed, but this terminal cannot find it. Open a new terminal and run doctor again"
+                    wrong = f"installed, but this terminal cannot find it. Open a new terminal and run doctor again{_path_hint(steps)}"
                 print(f"{need.program}: {wrong}")
         failed.append(need)
     if failed:

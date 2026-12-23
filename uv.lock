@@ -13,6 +13,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "apm-cli" },
+    { name = "pip" },
     { name = "ruamel-yaml" },
 ]
 
@@ -24,6 +25,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "apm-cli", specifier = "==1.0.0" },
+    { name = "pip", specifier = ">=24" },
     { name = "ruamel-yaml", specifier = ">=0.18" },
 ]
 
