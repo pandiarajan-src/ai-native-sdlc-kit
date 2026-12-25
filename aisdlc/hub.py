@@ -1,7 +1,7 @@
-"""What the hub offers: vendor packs (catalog.yaml) and your own skills and agents (my/)."""
+"""What the hub offers: vendor packs (catalog.yaml) and your own skills, agents, MCP servers and hooks (my/)."""
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from ruamel.yaml import YAML
@@ -16,7 +16,7 @@ class HubError(Exception):
 
 @dataclass
 class Item:
-    """One line in the picker: a whole vendor pack, or one skill or agent of your own."""
+    """One line in the picker: a whole vendor pack, or one skill, agent, MCP server or hook of your own."""
 
     id: str
     name: str
@@ -32,10 +32,33 @@ class Item:
     tag_prefix: str | None = "v"  # what comes before the number in version tags; None when the vendor has no such tags
     skip_tags: list[str] = field(default_factory=list)  # tags that sync must not offer
     source: Path | None = None  # set for own items only
+    ask: dict = field(default_factory=dict)  # questions whose answers replace {names} in server
+    note: str = ""  # shown after deploy
+    hook: bool = False
 
     @property
     def mine(self) -> bool:
         return self.source is not None
+
+    @property
+    def kind(self) -> str:
+        return "MCP server" if self.server else "hook" if self.hook else "skill" if self.skills else "agent"
+
+    @property
+    def server_name(self) -> str:
+        return self.id.rsplit("/", 1)[-1]
+
+    def filled(self, answers: dict[str, str]) -> "Item":
+        """This item with the answers to its questions in place."""
+        def fill(value):
+            if isinstance(value, dict):
+                return {key: fill(v) for key, v in value.items()}
+            if isinstance(value, list):
+                return [fill(v) for v in value]
+            for name in self.ask if isinstance(value, str) else ():
+                value = value.replace(f"{{{name}}}", answers.get(name, f"{{{name}}}"))
+            return value
+        return replace(self, server=fill(self.server))
 
     @property
     def owner(self) -> str:
@@ -77,4 +100,10 @@ def load_mine(hub: Path = HUB) -> list[Item]:
     for agent in sorted((hub / "my/agents").glob("*.md")):
         if agent.name != "README.md":
             items.append(Item(id=f"my/agents/{agent.stem}", name=agent.stem, skills=[], agents=[agent.stem], source=agent))
+    for server in sorted((hub / "my/mcp").glob("*.yaml")):
+        raw = YAML(typ="safe").load(server.read_text(encoding="utf-8"))
+        items.append(Item(id=f"my/mcp/{server.stem}", name=server.stem, skills=[], agents=[], source=server, **raw))
+    for hook in sorted((hub / "my/hooks").glob("*/hook.json")):
+        name = hook.parent.name
+        items.append(Item(id=f"my/hooks/{name}", name=name, skills=[], agents=[], source=hook.parent, hook=True))
     return items

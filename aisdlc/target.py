@@ -20,6 +20,8 @@ HARNESSES = {
     "github-copilot": ("copilot", ".github/skills", (".agents/skills", ".claude/skills"), ".github/agents", ".agent.md"),
 }
 
+ANSWERS = "answers"  # the key in choices.json next to the harness names
+
 yaml = YAML()
 yaml.preserve_quotes = True
 yaml.width = 4096
@@ -82,6 +84,7 @@ class Target:
         self.path = path
         self.manifest = path / "apm.yml"
         self.choices_file = path / ".aisdlc/choices.json"
+        self.answers = self.load_choices().get(ANSWERS, {})  # per server: the answers to its questions
         self.data = (yaml.load(self.manifest.read_text(encoding="utf-8")) if self.manifest.exists() else None) or {}
 
     @property
@@ -106,7 +109,7 @@ class Target:
     def installed(self, items: list[Item], harness: str) -> set[str]:
         owners = {_entry_owner(entry) for entry in self.entries if HARNESSES[harness][0] in self._entry_targets(entry)}
         servers = {_server_name(entry) for entry in self.servers if HARNESSES[harness][0] in self._entry_targets(entry)}
-        return {item.id for item in items if (item.id in servers if item.server else item.owner in owners)}
+        return {item.id for item in items if (item.server_name in servers if item.server else item.owner in owners)}
 
     def foreign_servers(self, items: list[Item]) -> list[str]:
         """Tools that .mcp.json already starts in another way, set up by somebody else. APM refuses to replace those."""
@@ -118,8 +121,8 @@ class Target:
         except (ValueError, AttributeError):
             raise HubError(f"{file} is not valid. Fix it first, because the hub has to add to it.") from None
         ours = {name for harness in HARNESSES for name in self.installed(tools, harness)}
-        return [item.id for item in tools if item.id in servers and item.id not in ours
-                and any(servers[item.id].get(key) != value for key, value in item.server.items())]
+        return [item.server_name for item in tools if item.server_name in servers and item.id not in ours
+                and any(servers[item.server_name].get(key) != value for key, value in item.server.items())]
 
     def _from_lock(self, items: list[Item]) -> set[str]:
         """Files the hub installed, as recorded in apm.lock.yaml."""
@@ -230,22 +233,27 @@ class Target:
 
     def _write_own_items(self, items: list[Item]) -> None:
         picked = {item.id for harness in HARNESSES for item in items if item.id in self.installed([item], harness)}
-        for item in (i for i in items if i.mine):
+        for item in (i for i in items if i.mine and not i.server):
             copy = self.path / ".aisdlc" / item.id
             shutil.rmtree(copy, ignore_errors=True)
             if item.id not in picked:
                 continue
+            ignore = shutil.ignore_patterns(".DS_Store", "__pycache__")
             if item.skills:
-                shutil.copytree(item.source, copy, ignore=shutil.ignore_patterns(".DS_Store", "__pycache__"))
+                shutil.copytree(item.source, copy, ignore=ignore)
+                continue
+            # APM installs an agent or a hook only from a package folder, so wrap it in one.
+            if item.hook:
+                shutil.copytree(item.source, copy / ".apm/hooks", ignore=ignore)
             else:
-                # APM installs an agent only from a package folder, so wrap it in one.
                 (copy / ".apm/agents").mkdir(parents=True)
-                (copy / "apm.yml").write_text(f"name: {item.name}\nversion: 1.0.0\n", encoding="utf-8", newline="\n")
                 shutil.copy2(item.source, copy / f".apm/agents/{item.name}.agent.md")
+            (copy / "apm.yml").write_text(f"name: {item.name}\nversion: 1.0.0\n", encoding="utf-8", newline="\n")
 
     def _write_choices(self, harness: str, choices: dict[str, str]) -> None:
-        everything = {**self.load_choices(), harness: choices}
-        everything = {name: answers for name, answers in everything.items() if name in HARNESSES and answers}
+        used = {_server_name(entry) for entry in self.servers}
+        everything = {**self.load_choices(), harness: choices, ANSWERS: {k: v for k, v in self.answers.items() if k in used}}
+        everything = {name: value for name, value in everything.items() if name in (*HARNESSES, ANSWERS) and value}
         if everything:
             self.choices_file.parent.mkdir(exist_ok=True)
             self.choices_file.write_text(json.dumps(everything, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
@@ -262,7 +270,8 @@ class Target:
         data.pop("target", None)
         data["targets"] = targets if this in targets else [*targets, this]
         # An empty block turns on APM's approval gate, so packs cannot install hooks or servers unasked.
-        data.setdefault("executables", {})
+        if not isinstance(data.get("executables"), dict):
+            data["executables"] = {}
 
         by_owner = {item.owner: item for item in items}
         entries = []
@@ -288,6 +297,7 @@ class Target:
         if not isinstance(data.get("dependencies"), dict):
             data["dependencies"] = {}
         data["dependencies"]["apm"] = entries
+        self._approve_own_hooks(items)
         servers = self._server_entries(this, items, chosen)
         if servers != self.servers:
             data["dependencies"]["mcp"] = servers
@@ -298,11 +308,27 @@ class Target:
 
     def _server_entries(self, this: str, items: list[Item], chosen: list[Item]) -> list:
         """The servers for apm.yml: those of the repository as they are, and one entry per tool of the hub."""
-        tools = {item.id: item for item in items if item.server}
+        tools = {item.server_name: item for item in items if item.server}
         others = {_server_name(entry): [t for t in self._entry_targets(entry) if t != this] for entry in self.servers}
         entries = [entry for entry in self.servers if _server_name(entry) not in tools]
-        for item in tools.values():
-            targets = others.get(item.id, []) + ([this] if item in chosen else [])
+        picked = {item.id for item in chosen}
+        for name, item in tools.items():
+            targets = others.get(name, []) + ([this] if item.id in picked else [])
             if targets:
-                entries.append({"name": item.id, "registry": False, "transport": "stdio", **item.server, "targets": targets})
+                transport = "http" if "url" in item.server else "stdio"
+                entries.append({"name": name, "registry": False, "transport": transport, **item.server, "targets": targets})
         return entries
+
+    def _approve_own_hooks(self, items: list[Item]) -> None:
+        """Let APM install the hooks picked from the hub, and withdraw that for the others."""
+        block = self.data["executables"]
+        allowed = dict(block.get("allow") or {})
+        for item in (i for i in items if i.hook):
+            package = f"./.aisdlc/{item.id}"
+            allowed.pop(package, None)
+            if any(self.installed([item], harness) for harness in HARNESSES):
+                allowed[package] = {"hooks": True}
+        if allowed:
+            block["allow"] = allowed
+        else:
+            block.pop("allow", None)

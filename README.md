@@ -1,6 +1,6 @@
 # ai-native-sdlc-kit
 
-Pick AI skills, agents and tools from one menu and put them into any repository, for Claude or GitHub Copilot.
+Pick AI skills, agents, MCP servers and hooks from one menu and put them into any repository, for Claude or GitHub Copilot.
 
 Think of a shop counter: this hub holds the menu and your own recipes. [Microsoft APM](https://github.com/microsoft/apm) is the delivery company that fetches everything else.
 
@@ -37,7 +37,7 @@ To undo a deploy, run it again and untick everything, or delete the changes with
 - **Skills left from an earlier run?** It shows them and asks whether to delete them. This happens when a `.gitignore` rule hides `.claude/`, because cleaning with Git skips ignored files.
 - **Harness folder ignored by Git?** It warns you that your team will not get the skills.
 - **Program missing or too old?** It shows the exact command and asks before installing. Node.js, Python and uv you install yourself.
-- **Vendor hooks and servers?** The ones hidden inside a pack are not installed. They can run code by themselves, so approve them on purpose with `apm approve`. CodeGraph is a server too, but you tick it yourself.
+- **Vendor hooks and servers?** The ones hidden inside a pack are not installed. They can run code by themselves, so approve them on purpose with `apm approve`. CodeGraph and the ones in `my/` are different: you tick them yourself.
 
 ## CodeGraph: a tool, not a skill
 
@@ -57,11 +57,23 @@ The map is in `.codegraph/`. Git ignores it, and it updates itself while the age
 - **Graphify and Understand-Anything** also map code. Pick one of the three per repository.
 - **Usage statistics** are off when the agent or `doctor` starts it. To turn them off for commands you type yourself, run `codegraph telemetry off`.
 
+## Your own MCP servers and hooks
+
+| | What it is | Lands in | First one |
+| --- | --- | --- | --- |
+| [MCP server](my/mcp/README.md) | A wall socket: connects the agent to another system | `.mcp.json`, shared by Claude and Copilot | `azure-devops`: boards, wiki, pipelines, repos |
+| [Hook](my/hooks/README.md) | A motion sensor: runs by itself at a certain moment | `.claude/settings.json` or `.github/hooks/` | `session-brief`: tells the agent the branch, open changes and last commits |
+
+`deploy` asks for the settings of a server, such as your Azure DevOps organization, and remembers the answers. You never edit `.mcp.json` by hand.
+
+A hook runs on every developer's machine without asking. Agents only run it after the developer trusts the folder.
+
 ## Without the menu
 
 ```bash
 python3 aisdlc.py deploy claude PATH --add superpowers --add my/skills/api-review
 python3 aisdlc.py deploy claude PATH --add codegraph
+python3 aisdlc.py deploy github-copilot PATH --add my/mcp/azure-devops --set organization=contoso
 python3 aisdlc.py deploy claude PATH --remove ponytail
 python3 aisdlc.py deploy claude PATH --add superpowers --keep brainstorming=superpowers
 python3 aisdlc.py deploy claude PATH --add openspec --dry-run
@@ -73,7 +85,7 @@ python3 aisdlc.py deploy claude PATH --add openspec --dry-run
 | --- | --- |
 | `catalog.yaml` | The vendor packs, each fixed to an exact commit |
 | `catalog.contents.json` | The skills and agents in each pack, used to spot clashes. Generated |
-| `my/skills`, `my/agents` | Your own skills and agents |
+| `my/skills`, `my/agents`, `my/mcp`, `my/hooks` | Your own skills, agents, MCP servers and hooks |
 | `aisdlc.py`, `aisdlc/` | The launcher and the tool |
 
 ## Update the vendor packs
@@ -121,10 +133,11 @@ That machine must already have Git 2.45+ and Python 3.11.9 to 3.14. OpenSpec and
 | Path | What it is |
 | --- | --- |
 | `.claude/` or `.github/` | The skills and agents, in `skills/` and `agents/` |
-| `.mcp.json` | How the agent starts CodeGraph, only if you picked it. Your own entries stay |
+| `.mcp.json` | How the agent reaches CodeGraph and your MCP servers, only if you picked one. Other entries stay |
+| `.claude/settings.json`, `.claude/apm-hooks.json`, `.github/hooks/` | Your hooks, only if you picked one. Other settings stay |
 | `apm.yml`, `apm.lock.yaml` | What was chosen, and the exact versions |
 | `.gitattributes` | Marks the installed files as generated, so GitHub folds them in reviews |
-| `.aisdlc/` | Copies of your own skills, and your answers about clashes |
+| `.aisdlc/` | Copies of your own items, and your answers about clashes and MCP servers |
 
 Commit all of these. There is nothing to clean up: the download cache `apm_modules/` is deleted after each install (unless the repository also uses APM for its own packages). `.apm-local/` is a tiny APM note about this machine that Git ignores.
 

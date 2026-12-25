@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {"type": "command", "command": "python3 ./brief.py || python ./brief.py", "timeout": 10}
+        ]
+      }
+    ]
+  }
+}

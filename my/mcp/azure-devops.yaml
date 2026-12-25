@@ -1,0 +1,19 @@
+# Azure DevOps, run by Microsoft: boards, wiki, pipelines, repos and more. Nothing to install.
+# Docs: https://learn.microsoft.com/azure/devops/mcp-server/remote-mcp-server
+server:
+  url: https://mcp.dev.azure.com/{organization}
+  headers:
+    X-MCP-Toolsets: "{toolsets}"
+    # X-MCP-Readonly: "true"   # remove the first # so that agents can read but never change anything
+
+# deploy asks these once per repository and fills in the {names} above.
+ask:
+  organization:
+    question: "Azure DevOps organization, only the name (contoso for https://dev.azure.com/contoso)"
+  toolsets:
+    question: "Toolsets: all, or some of wit (work items), work (boards, sprints), wiki, pipelines, repos, testplan, advsec"
+    default: all
+
+note: >-
+  Sign in with your Microsoft work account when the agent asks.
+  Claude Code also needs an app registration in Microsoft Entra ID, see my/mcp/README.md in the hub.
