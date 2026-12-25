@@ -91,14 +91,35 @@ Then say what you need, or `continue REQ-20261225-late-invoices` on another day.
 
 **All in one go:** in a normal chat say "Use delivery-docs to run the whole chain for: approvers miss late invoices". It calls the five agents one after another. **Approve at the end** with "approve REQ-20261225-late-invoices".
 
+### They learn from mistakes
+
+It works like a shift handover book. Every agent reads the lessons before its work and adds new ones after it, with the skill `document-learnings`.
+
+```
+docs/learnings/
+  shared.md        for every agent
+  developer.md     for one role, also product, design, architect and quality
+  archive.md       old lessons, not read
+```
+
+| Moment | What happens |
+| --- | --- |
+| You correct a decision | The agent writes the lesson down as `confirmed` |
+| The agent finds its own mistake | It writes a `draft`. You say "keep, change or drop" |
+| A session ends without this | The hook `learnings` leaves a marker, and the next session offers a review |
+| A file has 20 lessons, or one is not used for 90 days | Lessons are merged or archived |
+| The same mistake is seen 3 times | The agent proposes a test or a rule instead of the note |
+
+Commit `docs/learnings`, so that the whole team's agents learn. In a normal chat say "Use document-learnings to record what we learned".
+
 Architect, Developer and Quality use CodeGraph when it is connected. They also work without it.
 
 ## Your own MCP servers and hooks
 
-| | What it is | Lands in | First one |
+| | What it is | Lands in | Ready to use |
 | --- | --- | --- | --- |
 | [MCP server](my/mcp/README.md) | A wall socket: connects the agent to another system | `.mcp.json`, shared by Claude and Copilot | `azure-devops`: boards, wiki, pipelines, repos |
-| [Hook](my/hooks/README.md) | A motion sensor: runs by itself at a certain moment | `.claude/settings.json` or `.github/hooks/` | `session-brief`: tells the agent the branch, open changes and last commits |
+| [Hook](my/hooks/README.md) | A motion sensor: runs by itself at a certain moment | `.claude/settings.json` or `.github/hooks/` | `session-brief`: tells the agent the branch, open changes and last commits. `learnings`: reminds it of lessons |
 
 `deploy` asks for the settings of a server, such as your Azure DevOps organization, and remembers the answers. You never edit `.mcp.json` by hand.
 

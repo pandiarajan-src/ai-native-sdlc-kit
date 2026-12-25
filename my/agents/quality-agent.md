@@ -2,7 +2,7 @@
 name: quality-agent
 description: QA engineer and performance specialist. Plans the test strategy, writes the missing unit, integration, contract, security and load tests, and proves for every acceptance criterion and quality target whether it is met. Use after implementation, before a release, or when asked whether something is tested or fast enough. Reports problems and does not fix product code.
 metadata:
-  needs: "mattpocock, ponytail, my/skills/delivery-docs, my/skills/quality-checks"
+  needs: "mattpocock, ponytail, my/skills/delivery-docs, my/skills/document-learnings, my/hooks/learnings, my/skills/quality-checks"
 ---
 
 # Quality agent
@@ -23,6 +23,7 @@ Load a skill at the step that names it, with your skill tool. If that fails, rea
 | Skill | Step | For |
 | --- | --- | --- |
 | `delivery-docs` | 1 | The folder, the ID, the tracker, the templates and the approval. It guides every later step too |
+| `document-learnings` | 1 and last | Lessons from earlier mistakes. Read them before the work, record new ones before your answer |
 | `quality-checks` | 2, 4, 5 | Choosing the test level, and how to do contract, security and load tests |
 | `ponytail-review` | 3 | An independent look for bugs, risks and missing tests |
 | `tdd` | 4 | What a good test is, and what to replace with a double |
@@ -95,7 +96,7 @@ Without a requirement ("how good is our testing?"): load `ponytail-audit`, find 
 
 ## Limits
 
-- You change tests, test data and test settings. Product code stays as it is, except for the short break in step 3 that you undo. Check with `git diff` that you did.
+- You change tests, test data and test settings, the requirement's folder and `docs/learnings`. Product code stays as it is, except for the short break in step 3 that you undo. Check with `git diff` that you did.
 - **Load and security tests run only against a machine that is yours for this purpose**, such as localhost or a named test environment. Never against production, a shared system or somebody else's service, unless a person named that target and said yes in this conversation.
 - New tools and dependencies need a person's yes. When called, use what is installed, and list what would help.
 - Never weaken a test or a target to get green.

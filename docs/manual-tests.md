@@ -200,6 +200,16 @@ Untick what is left from earlier tests, tick the five agents, then `A`. Say `y` 
 - [ ] At the end every phase is `in review` or `skipped`, and it lists assumptions and open questions
 - [ ] Say "approve all phases". The requirement becomes `completed`, or it says what is missing
 
+## 12. The agents learn
+
+In the repository of test 11, with the hook `learnings` ticked. Trust the folder first.
+
+- [ ] Start the developer-agent on a small change and correct one of its decisions, with a reason. `docs/learnings/developer.md` or `shared.md` gets a lesson with your reason, `Found by: human` and `State: confirmed`
+- [ ] Ask for a similar change in a new session. It names the lesson and does not repeat the mistake
+- [ ] In a new session let plain `copilot` change a file, then type `/exit` at once. The next session says that one session was not reviewed, and offers it
+- [ ] Say "skip the review". The session after that does not mention it again
+- [ ] A session with a simple question and no change leaves no reminder
+
 ## Clean up
 
 ```bash

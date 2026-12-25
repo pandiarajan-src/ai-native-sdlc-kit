@@ -440,6 +440,16 @@ def test_own_hook_for_both_harnesses(own, repo):
     assert manifest(repo)["executables"] == {}
 
 
+def test_learnings_hook_arrives_with_the_names_each_harness_knows(own, repo):
+    shutil.copytree(HUB / "my/hooks/learnings", own / "my/hooks/learnings")
+    for harness in HARNESSES:
+        assert cli.main(["deploy", harness, str(repo), "--add", "my/hooks/learnings"]) == 0
+    assert sorted(json.loads((repo / ".claude/settings.json").read_text())["hooks"]) == ["SessionEnd", "SessionStart"]
+    copilot = json.loads((repo / ".github/hooks/learnings-hook.json").read_text())["hooks"]
+    assert sorted(copilot) == ["sessionEnd", "sessionStart"]
+    assert copilot["sessionEnd"][0]["command"].split(" || ")[0].endswith("remind.py end")
+
+
 def test_session_brief(repo):
     script = [sys.executable, HUB / "my/hooks/session-brief/brief.py"]
     run = lambda folder: subprocess.run(script, cwd=folder, capture_output=True, text=True, check=True).stdout
@@ -456,7 +466,7 @@ def test_session_brief(repo):
 
 def test_the_own_servers_and_hooks_of_this_hub_are_complete():
     items = [item for item in load_mine() if item.server or item.hook]
-    assert {"my/mcp/azure-devops", "my/hooks/session-brief"} <= {item.id for item in items}
+    assert {"my/mcp/azure-devops", "my/hooks/session-brief", "my/hooks/learnings"} <= {item.id for item in items}
     assert len({item.server_name for item in items + load_packs()}) == len(items) + len(load_packs())
     for item in items:
         assert "{" not in json.dumps(list(item.filled({name: "x" for name in item.ask}).server.values())).replace('{"', "")
