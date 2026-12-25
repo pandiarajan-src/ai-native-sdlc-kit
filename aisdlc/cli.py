@@ -76,6 +76,12 @@ def add_needed(items: list[Item], ticked: set[str], interactive: bool) -> set[st
     """Offer the packs and own skills that a ticked agent works with. Without the menu, only warn."""
     names = {item.id: item.name for item in items}
     needed = {id: None for item in items if item.id in ticked for id in item.uses}  # a dict keeps the order
+    uses = {item.id: item.uses for item in items}
+    todo = list(needed)
+    while todo:  # an agent can need other agents, which need packs of their own
+        new = [id for id in uses.get(todo.pop(), []) if id not in needed]
+        needed.update(dict.fromkeys(new))
+        todo += new
     if unknown := needed.keys() - names.keys():
         raise HubError(f"An agent needs something that is not in the hub: {', '.join(sorted(unknown))}. Check its `needs` line in my/agents.")
     missing = [id for id in needed if id not in ticked]

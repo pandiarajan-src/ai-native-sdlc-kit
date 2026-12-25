@@ -210,6 +210,22 @@ In the repository of test 11, with the hook `learnings` ticked. Trust the folder
 - [ ] Say "skip the review". The session after that does not mention it again
 - [ ] A session with a simple question and no change leaves no reminder
 
+## 13. The autonomous product owner
+
+Do test 11 first. Use a small project in a container or on a machine without access to production. Tick `autonomous-product-owner` in deploy, say `y` to what it needs, and commit.
+
+```bash
+python3 .github/skills/autonomous-run/scripts/run.py "A health page shows the version of the app" --check "npm test" --budget 100 --sessions 2 --hours 1
+```
+
+- [ ] It shows branch and limits, and starts only after `y`
+- [ ] In the log, the five agents were **called as agents**. If `decisions.md` says that the manager did a phase itself, tell us
+- [ ] It never waits for you, and each phase becomes `approved` with `by autonomous-product-owner for <your name>`
+- [ ] It ends by itself. There is one new folder in `docs/requirements`, and `summary.md` says `finished` or `finished with gaps`
+- [ ] Follow "How to check it yourself". It works as described
+- [ ] Nothing was pushed (`git log origin/main..` shows only local commits)
+- [ ] Start a second one, press Ctrl+C after a few minutes, then continue it with its ID. It goes on where it stopped
+
 ## Clean up
 
 ```bash

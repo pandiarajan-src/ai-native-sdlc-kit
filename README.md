@@ -69,6 +69,7 @@ A role agent is a job description. The skills are its toolbox, so `deploy` offer
 | `architect-agent` | Compares options, models the domain and cuts the work into units | `architecture.md`, `units.md`, `docs/adr/` |
 | `developer-agent` | Builds one unit at a time with tests, fixes problems, scans old code | Code and unit tests |
 | `quality-agent` | Proves each criterion and target with integration, contract, security and load tests | `test-report.md` and tests |
+| `autonomous-product-owner` | Runs the five others alone until one requirement is finished | `summary.md`, `decisions.md` |
 
 It works like a patient file. Each requirement gets one ID and one folder, and every agent reads the tracker first and updates it last:
 
@@ -111,6 +112,57 @@ docs/learnings/
 | The same mistake is seen 3 times | The agent proposes a test or a rule instead of the note |
 
 Commit `docs/learnings`, so that the whole team's agents learn. In a normal chat say "Use document-learnings to record what we learned".
+
+### Let them work alone: `autonomous-product-owner`
+
+It is the site manager, and the five agents are the trades. You give the goal and the budget, and it builds **one requirement** from start to end without asking you. Then it stops.
+
+**1. Install it.** `deploy` offers the five agents and the packs they need. Commit the result.
+
+```bash
+python3 aisdlc.py deploy github-copilot ~/code/shop     # tick autonomous-product-owner
+```
+
+**2. Start it** in that repository, in a terminal. Open `copilot` there once before, sign in and trust the folder.
+
+```bash
+python3 .github/skills/autonomous-run/scripts/run.py "Approvers can export the invoice list as CSV" \
+  --done "The file opens in Excel and 10,000 rows take less than 5 seconds" \
+  --check "npm test" --budget 300
+```
+
+On Windows type `py` and write it on one line. For Claude Code the path begins with `.claude`, and the budget is in US dollars.
+
+| Option | Meaning |
+| --- | --- |
+| `--budget` | The most it may cost, in Copilot AI credits. Required. Start small |
+| `--done` | How you will see that it is finished. The clearer, the better the result |
+| `--check` | A command that must succeed before the runner believes "finished" |
+| `--never "..."` | Something that must not happen. Can be repeated |
+| `--hours 4`, `--sessions 6` | Limits. The sessions share the budget equally |
+| `--web`, `--sandbox` | Copilot: allow reading web pages, run commands in its sandbox |
+
+**3. What happens.** The runner makes a branch `autonomous/REQ-...` and starts one session after another. Each one reads the tracker and goes on. The agent answers the questions of the five agents, checks each result, sends it back up to three times, approves in your name and commits.
+
+| It stops when | Then |
+| --- | --- |
+| The requirement is finished, and files, tests and your `--check` agree | Read the summary |
+| Only you can solve what is left | The summary lists the gaps and what was tried |
+| Time or budget is used up, or three sessions brought no progress | Start the same command with `REQ-...` instead of the goal to continue |
+
+Press Ctrl+C to stop it yourself. Nothing that was saved is lost.
+
+**4. Read the result**, in `docs/requirements/REQ-.../`:
+
+| File | Tells you |
+| --- | --- |
+| `summary.md` | What was built, how to check it yourself, the important decisions, the proof, and what is left for you |
+| `decisions.md` | Every decision with its reason, how sure the agent was, and how to change it |
+| `test-report.md` | The result of each acceptance criterion |
+
+Then review the branch like any other: `git diff main...autonomous/REQ-...`. You merge, never the agent.
+
+**Safety:** it decides, changes files and runs commands without asking. Pushing, merging and deploying are forbidden, but such a rule is no wall. Use a container or `--sandbox`, never a machine with access to production. The budget is a soft limit, because usage is only known after each answer. Keep the computer awake (`caffeinate -i` before the command on a Mac).
 
 Architect, Developer and Quality use CodeGraph when it is connected. They also work without it.
 

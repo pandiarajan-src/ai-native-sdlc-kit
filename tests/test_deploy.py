@@ -284,6 +284,13 @@ def test_menu_offers_what_an_agent_needs(needy, repo, monkeypatch, capsys, reply
     assert {p.name for p in (repo / ".claude/skills").iterdir()} == skills
 
 
+def test_an_agent_brings_what_its_agents_need(needy, repo, monkeypatch):
+    (needy / "my/agents/boss.md").write_text('---\nname: boss\ndescription: x\nmetadata:\n  needs: "my/agents/reviewer"\n---\n')
+    monkeypatch.setattr(cli, "yes_or_no", lambda question: True)
+    items = load_mine(needy)
+    assert cli.add_needed(items, {"my/agents/boss"}, True) == {"my/agents/boss", "my/agents/reviewer", "my/skills/notes", "my/skills/api-review"}
+
+
 @pytest.mark.parametrize("harness", HARNESSES)
 def test_without_the_menu_it_only_warns(needy, repo, capsys, harness):
     command = ["deploy", harness, str(repo), "--add", "my/agents/reviewer"]

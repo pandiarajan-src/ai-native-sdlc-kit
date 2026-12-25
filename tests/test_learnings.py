@@ -153,4 +153,4 @@ def test_every_role_agent_learns():
     assert len(agents) >= 5
     for agent in agents:
         assert {"my/skills/document-learnings", "my/hooks/learnings"} <= set(agent.uses)
-        assert f"{agent.name.removesuffix('-agent')}.md" in text
+        assert agent.name in text or f"{agent.name.removesuffix('-agent')}.md" in text
