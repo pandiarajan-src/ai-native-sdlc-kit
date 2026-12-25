@@ -90,7 +90,8 @@ Read the file as somebody who was not in the interview, and correct what fails:
 - [ ] No two criteria contradict each other
 - [ ] Every assumption and open question is written down
 
-If an open question blocks a Must story, direct: the phase stays `in progress`, with the question in the note. Called: use your recommended answer as an assumption, so that the next agent can go on. Otherwise set the phase to `in review`. Direct: show the summary from "Your answer" and ask "Do you approve these requirements?" Set `approved` only after a clear yes. Called: set `in review` and leave it there.
+- **Direct:** if an open question blocks a Must story, the phase stays `in progress`, with the question in the note. Otherwise set it to `in review`, show the summary from "Your answer" and ask "Do you approve these requirements?" Set `approved` only after a clear yes.
+- **Called:** turn your recommended answer to each open question into an assumption, so that the next agent can go on. Set the phase to `in review` and leave it there.
 
 Then follow "Close the chart" in `delivery-docs`.
 
