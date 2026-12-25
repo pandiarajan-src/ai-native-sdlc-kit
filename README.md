@@ -80,7 +80,7 @@ docs/requirements/REQ-20261225-late-invoices/
 | VS Code | Pick `product-agent` in the agent list of the chat |
 | Claude Code | `claude --agent product-agent` |
 
-An agent starts only when every earlier phase is approved by a person or skipped with a reason.
+**Approval:** when you work with an agent yourself, it warns you if an earlier phase is not approved and asks whether to go on. When agents call each other, they go on without waiting, and you approve the phases at the end.
 
 Then say what you need, or `continue REQ-20261225-late-invoices` on another day. Commit the folder so that your team can continue too.
 

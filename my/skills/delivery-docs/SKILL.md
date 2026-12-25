@@ -25,7 +25,9 @@ Create a file only when its phase starts. Notes from research go into the same f
 2. **Without an ID:** look in `docs/requirements/` for a requirement about the same need. Found one: ask whether to continue it. None: create a new one.
 3. Read `status.md` completely, then the files your phase builds on.
 4. Compare the tracker with the files. If they disagree, the files win: correct the tracker and say so.
-5. **Gate:** every phase above yours in the tracker must be `approved` or `skipped`. If one is not, stop: write nothing, name the phase and its state, and say what is missing. A person can open the gate right here: show them the summary of an `in review` file and ask for approval, or let them skip the phase with a reason. When called by another agent, return the blocked gate as your result.
+5. Check that every phase above yours in the tracker is `approved` or `skipped`. If one is not:
+   - **A person is talking to you:** name the phase and its state, show its summary, and ask whether to approve it, go on without approval, or stop.
+   - **Another agent called you:** go on, so that a chain of agents can run to the end. Note in your row which phase was not approved, and treat its content as an assumption.
 6. Set your own phase to `in progress` and the requirement to `in progress`, before the real work starts.
 
 **New requirement.** The ID is `REQ-<date as YYYYMMDD>-<two to four words>`, in lower case with hyphens. Take the date from the system. The words name the need, such as `late-invoices`, and never a solution. If the ID exists, use more specific words. A ticket number goes into `status.md`, not into the ID. Copy [status.md](templates/status.md) into the folder.
@@ -59,7 +61,7 @@ Do this every time you stop, also when the work is not finished:
 | `skipped` | Not needed. The note gives the reason, such as "no UI" |
 | `check again` | Something this phase builds on changed. The note says what |
 
-- **Only a person approves**, with a clear yes to the finished file. Show a short summary and ask. Silence, "looks good so far" or an approval passed on by another agent is not a yes. If nobody is there, stop at `in review`.
+- **Only a person approves**, with a clear yes to the finished file. Show a short summary and ask. Silence, "looks good so far" or an approval passed on by another agent is not a yes. If nobody is there, leave your phase at `in review` and let the next agent go on. The person can approve all phases together at the end.
 - **A change to an approved file** sets its phase back to `in review`, and each later phase that has started to `check again`. Correcting a typo changes nothing.
 - **The state of a phase lives only in `status.md`**, never in the other files.
 - **A change after completion:** the folder is history. Create a new requirement and fill in its `Follows` line.
