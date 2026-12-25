@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from ruamel.yaml import YAML
+from ruamel.yaml import YAML, YAMLError
 
 HUB = Path(__file__).resolve().parent.parent
 MY_DIR = ".aisdlc/my"  # where own items are copied inside a target repo
@@ -35,6 +35,7 @@ class Item:
     ask: dict = field(default_factory=dict)  # questions whose answers replace {names} in server
     note: str = ""  # shown after deploy
     hook: bool = False
+    uses: list[str] = field(default_factory=list)  # ids of the packs and own skills that an own agent works with
 
     @property
     def mine(self) -> bool:
@@ -92,6 +93,17 @@ def load_packs(hub: Path = HUB, check_contents: bool = True) -> list[Item]:
     return packs
 
 
+def _uses(agent: Path) -> list[str]:
+    """The ids in the `needs` line under `metadata` at the top of an agent file."""
+    found = re.match(r"---\r?\n(.*?)\r?\n---", agent.read_text(encoding="utf-8-sig"), re.DOTALL)
+    try:
+        header = YAML(typ="safe").load(found[1]) if found else {}
+        needs = ((header or {}).get("metadata") or {}).get("needs") or ""
+    except (YAMLError, AttributeError):
+        raise HubError(f"The lines between --- at the top of {agent.name} are not valid. See my/agents/README.md.") from None
+    return [id.strip() for id in str(needs).split(",") if id.strip()]
+
+
 def load_mine(hub: Path = HUB) -> list[Item]:
     items = []
     for skill in sorted((hub / "my/skills").glob("*/SKILL.md")):
@@ -99,7 +111,7 @@ def load_mine(hub: Path = HUB) -> list[Item]:
         items.append(Item(id=f"my/skills/{name}", name=name, skills=[name], agents=[], source=skill.parent))
     for agent in sorted((hub / "my/agents").glob("*.md")):
         if agent.name != "README.md":
-            items.append(Item(id=f"my/agents/{agent.stem}", name=agent.stem, skills=[], agents=[agent.stem], source=agent))
+            items.append(Item(id=f"my/agents/{agent.stem}", name=agent.stem, skills=[], agents=[agent.stem], source=agent, uses=_uses(agent)))
     for server in sorted((hub / "my/mcp").glob("*.yaml")):
         raw = YAML(typ="safe").load(server.read_text(encoding="utf-8"))
         items.append(Item(id=f"my/mcp/{server.stem}", name=server.stem, skills=[], agents=[], source=server, **raw))

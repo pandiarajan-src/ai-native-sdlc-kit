@@ -72,6 +72,23 @@ def select_by_id(items: list[Item], ticked: set[str], add: list[str], remove: li
     return (ticked | set(add)) - set(remove)
 
 
+def add_needed(items: list[Item], ticked: set[str], interactive: bool) -> set[str]:
+    """Offer the packs and own skills that a ticked agent works with. Without the menu, only warn."""
+    names = {item.id: item.name for item in items}
+    needed = {id: None for item in items if item.id in ticked for id in item.uses}  # a dict keeps the order
+    if unknown := needed.keys() - names.keys():
+        raise HubError(f"An agent needs something that is not in the hub: {', '.join(sorted(unknown))}. Check its `needs` line in my/agents.")
+    missing = [id for id in needed if id not in ticked]
+    if not missing:
+        return ticked
+    agents = ", ".join(item.name for item in items if item.id in ticked and set(item.uses) & set(missing))
+    print(f"\n{agents} will not work well without: {', '.join(names[id] for id in missing)}.")
+    if interactive:
+        return ticked | set(missing) if yes_or_no("Add what is missing? [Y/n] ") else ticked
+    print(f"Warning: not selected. To add: {' '.join(f'--add {id}' for id in missing)}")
+    return ticked
+
+
 def make_decider(items: list[Item], keep: dict[str, str], remembered: dict[str, str], interactive: bool):
     names = {item.id: item.name if not item.mine else "My skills and agents" for item in items}
     names[clashes.REPO] = "the one already in this repo"
@@ -159,6 +176,7 @@ def deploy(args: argparse.Namespace) -> None:
         ticked = pick(items, before)
     else:
         ticked = select_by_id(items, before, args.add, args.remove)
+    ticked = add_needed(items, ticked, interactive)
 
     delete = ask_about_leftovers(target, items, interactive and not args.dry_run)
     wanted = [item for item in items if item.id in ticked]

@@ -1,6 +1,6 @@
 # Manual tests
 
-Ten checks, about 45 minutes, in a throwaway repository. Run them before a release or after a big change.
+Eleven checks, about an hour, in a throwaway repository. Run them before a release or after a big change.
 
 Run every command from the hub folder unless it says otherwise. On Windows use Git Bash, and `py` instead of `python3`.
 
@@ -166,6 +166,31 @@ Type the numbers of `azure-devops` and `session-brief`, then `A`. Give your orga
 - [ ] Run deploy again. It does not ask for the organization a second time
 
 Untick both to remove them.
+
+## 11. Product agent
+
+```bash
+python3 aisdlc.py deploy github-copilot ~/aisdlc-test/shop
+```
+
+Untick what is left from earlier tests, tick only `product-agent`, then `A`. Say `y` when it offers Matt Pocock and `delivery-docs`, then `y`.
+
+**Direct.** In that folder run `copilot --agent product-agent` (or pick it in VS Code) and say: "Approvers miss late invoices."
+
+- [ ] It asks numbered questions, each with a recommended answer, instead of writing at once
+- [ ] Ask "Which skills did you load?" after the first questions. It names `delivery-docs` and `grilling`
+- [ ] After your first answers there is a folder `docs/requirements/REQ-<today>-...` with `status.md` and a draft of `requirements.md`
+- [ ] At the end every story has a rank and criteria such as `AC-01.1`. Guesses are under Assumptions
+- [ ] It asks for your approval. Before your yes the tracker says `in review`, after it `approved` with your name and the date
+
+**Continue.** Close the session, start a new one with the same agent and say "continue late-invoices, viewers must not see amounts".
+
+- [ ] It finds the folder and does not ask again what you already answered
+- [ ] The Product phase goes back to `in review` until you approve again
+
+**Called by another agent.** Start plain `copilot` and say: "Use the product-agent as a subagent to write requirements for exporting invoices as CSV."
+
+- [ ] It returns assumptions and open questions, does not get stuck waiting for an answer, and leaves the phase at `in review`
 
 ## Clean up
 
