@@ -65,6 +65,10 @@ A role agent is a job description. The skills are its toolbox, so `deploy` offer
 | Agent | What it does | Writes |
 | --- | --- | --- |
 | `product-agent` | Interviews you and turns a need into ranked stories with acceptance criteria | `requirements.md` |
+| `design-agent` | Paths, wireframes and mockups. Without a UI: the experience of API callers | `design.md`, `mockups/` |
+| `architect-agent` | Compares options, models the domain and cuts the work into units | `architecture.md`, `units.md`, `docs/adr/` |
+| `developer-agent` | Builds one unit at a time with tests, fixes problems, scans old code | Code and unit tests |
+| `quality-agent` | Proves each criterion and target with integration, contract, security and load tests | `test-report.md` and tests |
 
 It works like a patient file. Each requirement gets one ID and one folder, and every agent reads the tracker first and updates it last:
 
@@ -72,6 +76,7 @@ It works like a patient file. Each requirement gets one ID and one folder, and e
 docs/requirements/REQ-20261225-late-invoices/
   status.md          the tracker: state and approval of each phase, and what comes next
   requirements.md    what to build and why
+  design.md ...      one file per phase
 ```
 
 | Tool | Start it |
@@ -83,6 +88,10 @@ docs/requirements/REQ-20261225-late-invoices/
 **Approval:** when you work with an agent yourself, it warns you if an earlier phase is not approved and asks whether to go on. When agents call each other, they go on without waiting, and you approve the phases at the end.
 
 Then say what you need, or `continue REQ-20261225-late-invoices` on another day. Commit the folder so that your team can continue too.
+
+**All in one go:** in a normal chat say "Use delivery-docs to run the whole chain for: approvers miss late invoices". It calls the five agents one after another. **Approve at the end** with "approve REQ-20261225-late-invoices".
+
+Architect, Developer and Quality use CodeGraph when it is connected. They also work without it.
 
 ## Your own MCP servers and hooks
 

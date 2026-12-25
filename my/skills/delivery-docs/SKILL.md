@@ -1,6 +1,6 @@
 ---
 name: delivery-docs
-description: Folder, ID, tracker and templates for one requirement in docs/requirements. Use when starting or continuing a requirement (REQ-...), writing requirements, design, architecture, units of work or a test report, or listing requirements by state.
+description: Folder, ID, tracker and templates for one requirement in docs/requirements. Use when starting, continuing or approving a requirement (REQ-...), running the role agents one after another, writing requirements, design, architecture, units of work or a test report, or listing requirements by state.
 ---
 
 # Delivery docs
@@ -12,12 +12,13 @@ docs/requirements/REQ-20261225-late-invoices/
   status.md         tracker, shared by all
   requirements.md   Product
   design.md         Design
+  mockups/          Design, one HTML file per screen, only with a UI
   architecture.md   Architect
   units.md          Architect
   test-report.md    Quality
 ```
 
-Create a file only when its phase starts. Notes from research go into the same folder as `research-<topic>.md`. `GLOSSARY.md` and `docs/adr/` stay outside, because they serve every requirement.
+Create a file only when its phase starts. Notes from research go into the same folder as `research-<topic>.md`, and a scan of old code as `code-scan.md`. `GLOSSARY.md` and `docs/adr/` stay outside, because they serve every requirement.
 
 ## Open the chart
 
@@ -50,7 +51,7 @@ Do this every time you stop, also when the work is not finished:
 | --- | --- |
 | `new` | The folder exists and no phase has started |
 | `in progress` | At least one phase has started |
-| `completed` | Every acceptance criterion passed and every phase is `approved` or `skipped` |
+| `completed` | Every phase is `approved` or `skipped`, and every acceptance criterion passed or a person accepted the gap |
 
 | Phase | Meaning |
 | --- | --- |
@@ -66,6 +67,28 @@ Do this every time you stop, also when the work is not finished:
 - **The state of a phase lives only in `status.md`**, never in the other files.
 - **A change after completion:** the folder is history. Create a new requirement and fill in its `Follows` line.
 - **A very small fix** needs no folder. Say so and offer to do without.
+
+## Approve
+
+When a person approves a phase, or all of them at the end:
+
+1. Show for each phase `in review`: its result in one line, its assumptions and its open questions. For Quality also the criteria that failed or were not tested.
+2. Set `approved` with name and date for the phases they said yes to.
+3. If now every phase is `approved` or `skipped`, and every criterion passed or this person accepts the gap, set the requirement to `completed`. Otherwise say what is missing.
+
+If they correct an assumption, treat it as a change: the phase it belongs to goes back to `in progress`.
+
+## Run the chain
+
+Use this when somebody asks for several phases, or all of them, in one go. You are the conductor: you call the agents and do none of their work.
+
+1. Order: product, design, architect, developer, quality. Start with the first phase that is not `approved`, `skipped` or `in review`.
+2. Call one agent at a time, in a fresh context. Tell it: the ID, "you are called by another agent", and what the user said that is not in the chart yet.
+3. After each agent, read `status.md`. If its row was not updated, or its file is missing, call it once more with exactly that gap. If it fails again, stop and report.
+4. **Bugs:** when Quality reports failed criteria, call the developer with them, then Quality again. Stop after three rounds and report what is still open.
+5. At the end follow "Approve".
+
+If an agent is not installed, or you cannot call agents, say so and offer to do that phase yourself with its template.
 
 ## IDs inside the folder
 
@@ -91,6 +114,7 @@ Copy the one you need, and remove a section that has nothing to say.
 | How the system is shaped | [architecture.md](templates/architecture.md) |
 | The work, in build order | [units.md](templates/units.md) |
 | The evidence | [test-report.md](templates/test-report.md) |
+| What old code does today | [code-scan.md](templates/code-scan.md) |
 
 ## List requirements
 

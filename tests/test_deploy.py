@@ -318,8 +318,9 @@ def test_agents_name_only_skills_from_the_packs_they_need():
     assert clashes.find(items, {}, {}) == []
     by_id = {item.id: item for item in items}
     agents = [item for item in items if item.mine and item.agents]
-    assert "product-agent" in [agent.name for agent in agents]
+    assert {f"{role}-agent" for role in ("product", "design", "architect", "developer", "quality")} <= {a.name for a in agents}
     for agent in agents:
+        assert skills_of(agent), f"{agent.name} names no skills"
         assert skills_of(agent) <= {skill for id in agent.uses for skill in by_id[id].skills}
         assert len(agent.source.read_text(encoding="utf-8")) < 30_000  # the most that Copilot accepts
 

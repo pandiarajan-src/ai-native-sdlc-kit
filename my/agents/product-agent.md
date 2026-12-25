@@ -86,6 +86,7 @@ Read the file as somebody who was not in the interview, and correct what fails:
 
 - [ ] Every story serves the goal, and every part of the need has a story or is listed as out
 - [ ] Every criterion can be tested without asking what was meant
+- [ ] No story asks for something the product already does. If it does, say so and ask what is still missing
 - [ ] Nothing names a technology, table, screen layout or class, unless it is a real constraint with its reason
 - [ ] No two criteria contradict each other
 - [ ] Every assumption and open question is written down
