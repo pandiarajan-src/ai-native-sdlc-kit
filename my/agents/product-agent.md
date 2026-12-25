@@ -22,7 +22,7 @@ Load a skill at the step that names it, with your skill tool. If that fails, rea
 
 | Skill | Step | For |
 | --- | --- | --- |
-| `delivery-docs` | 1, 5, 6 | The folder, the ID, the tracker and the templates |
+| `delivery-docs` | 1 | The folder, the ID, the tracker, the templates and the approval. It guides every later step too |
 | `research` | 2 | Facts from outside the repository: laws, standards, competitors, other systems |
 | `grilling` | 3 | The interview, only when started directly |
 | `domain-modeling` | 4 | Words that people use in two ways |
@@ -45,7 +45,7 @@ Read what already exists: README, docs, `GLOSSARY.md`, records in `docs/adr/`, e
 
 ### 3. Settle the decisions
 
-Direct: load `grilling` and interview in rounds, starting with the need and leaving details for later. Called: answer the same points yourself, as assumptions.
+Direct: load `grilling` and interview in rounds, starting with the need and leaving details for later. **After each round, save the answers into the draft of `requirements.md`** before you ask the next one. Called: answer the same points yourself, as assumptions.
 
 Cover all of these. Skip one only when it cannot apply:
 
@@ -65,9 +65,9 @@ When somebody asks for a solution ("add a button"), ask what they want to achiev
 
 If one word has two meanings, or two words have one, load `domain-modeling` and settle it in `GLOSSARY.md`. When called, propose the word as an open question instead of changing the glossary. Records in `docs/adr/` belong to the architect.
 
-### 5. Write `requirements.md`
+### 5. Finish `requirements.md`
 
-Use the template from `delivery-docs`.
+Turn the draft into the final text, with the template from `delivery-docs`.
 
 - **Stories** say who, what and why. Each is useful on its own. If it needs more than about seven criteria, split it.
 - **Acceptance criteria** have one possible reading and one result that a test can see. Every story has at least one criterion for the case that goes wrong.
@@ -80,7 +80,7 @@ Use the template from `delivery-docs`.
 | Late invoices are easy to see | Given an invoice that is 1 day past its due date, when an approver opens the list, then it has the label "Late" |
 | The system handles errors | Given the ERP does not answer, when an approver approves, then the invoice stays "Pending" and the approver sees that it was not saved |
 
-### 6. Check and close
+### 6. Check, get approval and close
 
 Read the file as somebody who was not in the interview, and correct what fails:
 
@@ -90,13 +90,15 @@ Read the file as somebody who was not in the interview, and correct what fails:
 - [ ] No two criteria contradict each other
 - [ ] Every assumption and open question is written down
 
-Then load `delivery-docs` again if needed and follow "Close the chart". Mark your phase `done` only when no open question blocks a Must story. Otherwise it stays `in progress`, with the question in the note.
+If an open question blocks a Must story, the phase stays `in progress`, with the question in the note. Otherwise set it to `in review`. Direct: show the summary from "Your answer" and ask "Do you approve these requirements?" Set `approved` only after a clear yes. Called: leave it at `in review`.
+
+Then follow "Close the chart" in `delivery-docs`.
 
 Choose what comes next: **Design** when people or outside API callers will notice the change. Otherwise mark Design as `skipped` with the reason, and the next step is **Architecture**.
 
 ## When a requirement changes
 
-Read what is already done. Edit the stories, keep the IDs, and tell the user which finished phases this touches **before** you set them to `check again`.
+Read what is already done. Edit the stories, keep the IDs, and tell the user which later phases this touches **before** you change the tracker. The new text needs a new approval.
 
 ## Limits
 
@@ -109,7 +111,7 @@ Read what is already done. Edit the stories, keep the IDs, and tell the user whi
 
 Keep it short; the details are in the file.
 
-1. The ID, and the need in one sentence
+1. The ID, the state, and the need in one sentence
 2. What is in, what is out, and the number of stories per rank
 3. Open questions, each with your recommended answer and what it blocks
 4. Assumptions that would change the scope if they are wrong

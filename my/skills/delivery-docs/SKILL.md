@@ -25,15 +25,20 @@ Create a file only when its phase starts. Notes from research go into the same f
 2. **Without an ID:** look in `docs/requirements/` for a requirement about the same need. Found one: ask whether to continue it. None: create a new one.
 3. Read `status.md` completely, then the files your phase builds on.
 4. Compare the tracker with the files. If they disagree, the files win: correct the tracker and say so.
-5. Set your own phase to `in progress` and the requirement to `in progress`, before the real work starts.
+5. Check that the phases yours builds on are `approved` or `skipped`. If one is not, say which one and ask whether to go on. When nobody can answer you, go on and write it down as an assumption.
+6. Set your own phase to `in progress` and the requirement to `in progress`, before the real work starts.
 
 **New requirement.** The ID is `REQ-<date as YYYYMMDD>-<two to four words>`, in lower case with hyphens. Take the date from the system. The words name the need, such as `late-invoices`, and never a solution. If the ID exists, use more specific words. A ticket number goes into `status.md`, not into the ID. Copy [status.md](templates/status.md) into the folder.
+
+## Save as you go
+
+The file of your phase is a **draft** from the first answer on. After every round of questions or finished section, save what is settled into it and put what is still open under Open questions in `status.md`. If the chat ends now, the next session must be able to go on without asking anything twice.
 
 ## Close the chart
 
 Do this every time you stop, also when the work is not finished:
 
-1. Write down every decision, assumption and open question that so far exists only in the chat.
+1. Save the draft once more: every decision, assumption and open question that so far exists only in the chat.
 2. Update your row in `status.md`, the `Next` line, the `Updated` date and the log. Leave the rows of other phases alone, except for `check again`.
 3. Tell the user the ID, the files you wrote, the open questions and what comes next. Remind them to commit the folder, because teammates see only what is pushed.
 
@@ -43,15 +48,20 @@ Do this every time you stop, also when the work is not finished:
 | --- | --- |
 | `new` | The folder exists and no phase has started |
 | `in progress` | At least one phase has started |
-| `completed` | Every acceptance criterion passed and every other phase is `done` or `skipped`. Only the Quality phase sets this |
+| `completed` | Every acceptance criterion passed and every phase is `approved` or `skipped` |
 
 | Phase | Meaning |
 | --- | --- |
-| `not started`, `in progress`, `done` | As the words say. `in progress` has a note on where it stopped |
+| `not started` | Nobody has begun |
+| `in progress` | There is a draft. The note says where it stopped |
+| `in review` | The work is finished and waits for a person |
+| `approved` | A person agreed. The note has their name and the date |
 | `skipped` | Not needed. The note gives the reason, such as "no UI" |
-| `check again` | An earlier file changed after this phase was done. The note says what changed |
+| `check again` | Something this phase builds on changed. The note says what |
 
-- **A change while in progress:** edit the earlier file, then set each later phase that was `done` or `in progress` to `check again`.
+- **Only a person approves**, with a clear yes to the finished file. Show a short summary and ask. Silence, "looks good so far" or an approval passed on by another agent is not a yes. If nobody is there, stop at `in review`.
+- **A change to an approved file** sets its phase back to `in review`, and each later phase that has started to `check again`. Correcting a typo changes nothing.
+- **The state of a phase lives only in `status.md`**, never in the other files.
 - **A change after completion:** the folder is history. Create a new requirement and fill in its `Follows` line.
 - **A very small fix** needs no folder. Say so and offer to do without.
 

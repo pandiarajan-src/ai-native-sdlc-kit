@@ -179,16 +179,18 @@ Untick what is left from earlier tests, tick only `product-agent`, then `A`. Say
 
 - [ ] It asks numbered questions, each with a recommended answer, instead of writing at once
 - [ ] Ask "Which skills did you load?" after the first questions. It names `delivery-docs` and `grilling`
-- [ ] After your answers there is a folder `docs/requirements/REQ-<today>-...` with `status.md` and `requirements.md`
-- [ ] Every story has a rank and criteria such as `AC-01.1`. Guesses are under Assumptions
+- [ ] After your first answers there is a folder `docs/requirements/REQ-<today>-...` with `status.md` and a draft of `requirements.md`
+- [ ] At the end every story has a rank and criteria such as `AC-01.1`. Guesses are under Assumptions
+- [ ] It asks for your approval. Before your yes the tracker says `in review`, after it `approved` with your name and the date
 
 **Continue.** Close the session, start a new one with the same agent and say "continue late-invoices, viewers must not see amounts".
 
 - [ ] It finds the folder and does not ask again what you already answered
+- [ ] The Product phase goes back to `in review` until you approve again
 
 **Called by another agent.** Start plain `copilot` and say: "Use the product-agent as a subagent to write requirements for exporting invoices as CSV."
 
-- [ ] It returns a finished draft with assumptions and open questions, and does not get stuck waiting for an answer
+- [ ] It returns assumptions and open questions, does not get stuck waiting for an answer, and leaves the phase at `in review`
 
 ## Clean up
 

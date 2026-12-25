@@ -25,4 +25,4 @@ One sentence on the need, in the words of the person who asked.
 
 ## Log
 
-One line each time somebody stops: date, who, what changed.
+One line each time somebody stops or approves: date, who, what changed.

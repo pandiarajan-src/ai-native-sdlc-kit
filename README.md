@@ -70,7 +70,7 @@ It works like a patient file. Each requirement gets one ID and one folder, and e
 
 ```
 docs/requirements/REQ-20261225-late-invoices/
-  status.md          the tracker: new, in progress or completed, and what comes next
+  status.md          the tracker: state and approval of each phase, and what comes next
   requirements.md    what to build and why
 ```
 
