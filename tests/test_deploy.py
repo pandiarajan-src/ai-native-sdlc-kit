@@ -284,6 +284,13 @@ def test_menu_offers_what_an_agent_needs(needy, repo, monkeypatch, capsys, reply
     assert {p.name for p in (repo / ".claude/skills").iterdir()} == skills
 
 
+def test_an_agent_brings_what_its_agents_need(needy, repo, monkeypatch):
+    (needy / "my/agents/boss.md").write_text('---\nname: boss\ndescription: x\nmetadata:\n  needs: "my/agents/reviewer"\n---\n')
+    monkeypatch.setattr(cli, "yes_or_no", lambda question: True)
+    items = load_mine(needy)
+    assert cli.add_needed(items, {"my/agents/boss"}, True) == {"my/agents/boss", "my/agents/reviewer", "my/skills/notes", "my/skills/api-review"}
+
+
 @pytest.mark.parametrize("harness", HARNESSES)
 def test_without_the_menu_it_only_warns(needy, repo, capsys, harness):
     command = ["deploy", harness, str(repo), "--add", "my/agents/reviewer"]
@@ -318,8 +325,9 @@ def test_agents_name_only_skills_from_the_packs_they_need():
     assert clashes.find(items, {}, {}) == []
     by_id = {item.id: item for item in items}
     agents = [item for item in items if item.mine and item.agents]
-    assert "product-agent" in [agent.name for agent in agents]
+    assert {f"{role}-agent" for role in ("product", "design", "architect", "developer", "quality")} <= {a.name for a in agents}
     for agent in agents:
+        assert skills_of(agent), f"{agent.name} names no skills"
         assert skills_of(agent) <= {skill for id in agent.uses for skill in by_id[id].skills}
         assert len(agent.source.read_text(encoding="utf-8")) < 30_000  # the most that Copilot accepts
 
@@ -439,6 +447,16 @@ def test_own_hook_for_both_harnesses(own, repo):
     assert manifest(repo)["executables"] == {}
 
 
+def test_learnings_hook_arrives_with_the_names_each_harness_knows(own, repo):
+    shutil.copytree(HUB / "my/hooks/learnings", own / "my/hooks/learnings")
+    for harness in HARNESSES:
+        assert cli.main(["deploy", harness, str(repo), "--add", "my/hooks/learnings"]) == 0
+    assert sorted(json.loads((repo / ".claude/settings.json").read_text())["hooks"]) == ["SessionEnd", "SessionStart"]
+    copilot = json.loads((repo / ".github/hooks/learnings-hook.json").read_text())["hooks"]
+    assert sorted(copilot) == ["sessionEnd", "sessionStart"]
+    assert copilot["sessionEnd"][0]["command"].split(" || ")[0].endswith("remind.py end")
+
+
 def test_session_brief(repo):
     script = [sys.executable, HUB / "my/hooks/session-brief/brief.py"]
     run = lambda folder: subprocess.run(script, cwd=folder, capture_output=True, text=True, check=True).stdout
@@ -455,7 +473,7 @@ def test_session_brief(repo):
 
 def test_the_own_servers_and_hooks_of_this_hub_are_complete():
     items = [item for item in load_mine() if item.server or item.hook]
-    assert {"my/mcp/azure-devops", "my/hooks/session-brief"} <= {item.id for item in items}
+    assert {"my/mcp/azure-devops", "my/hooks/session-brief", "my/hooks/learnings"} <= {item.id for item in items}
     assert len({item.server_name for item in items + load_packs()}) == len(items) + len(load_packs())
     for item in items:
         assert "{" not in json.dumps(list(item.filled({name: "x" for name in item.ask}).server.values())).replace('{"', "")

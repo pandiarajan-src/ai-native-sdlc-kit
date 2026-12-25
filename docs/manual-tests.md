@@ -1,6 +1,6 @@
 # Manual tests
 
-Eleven checks, about an hour, in a throwaway repository. Run them before a release or after a big change.
+Eleven checks, about two hours, in a throwaway repository. Run them before a release or after a big change.
 
 Run every command from the hub folder unless it says otherwise. On Windows use Git Bash, and `py` instead of `python3`.
 
@@ -167,30 +167,64 @@ Type the numbers of `azure-devops` and `session-brief`, then `A`. Give your orga
 
 Untick both to remove them.
 
-## 11. Product agent
+## 11. The five role agents
 
 ```bash
 python3 aisdlc.py deploy github-copilot ~/aisdlc-test/shop
 ```
 
-Untick what is left from earlier tests, tick only `product-agent`, then `A`. Say `y` when it offers Matt Pocock and `delivery-docs`, then `y`.
+Untick what is left from earlier tests, tick the five agents, then `A`. Say `y` when it offers what they need, then `y`. A small real project is better than the empty test repository, because then Design and Developer have something to look at.
 
-**Direct.** In that folder run `copilot --agent product-agent` (or pick it in VS Code) and say: "Approvers miss late invoices."
+**Product, with you.** Run `copilot --agent product-agent` (or pick it in VS Code) and say: "Approvers miss late invoices."
 
-- [ ] It asks numbered questions, each with a recommended answer, instead of writing at once
-- [ ] Ask "Which skills did you load?" after the first questions. It names `delivery-docs` and `grilling`
+- [ ] It asks numbered questions with recommended answers before it finishes anything
 - [ ] After your first answers there is a folder `docs/requirements/REQ-<today>-...` with `status.md` and a draft of `requirements.md`
-- [ ] At the end every story has a rank and criteria such as `AC-01.1`. Guesses are under Assumptions
-- [ ] It asks for your approval. Before your yes the tracker says `in review`, after it `approved` with your name and the date
+- [ ] Ask "Which skills did you load?" It names `delivery-docs` and `grilling`
+- [ ] Before your approval the tracker says `in review`, after it `approved` with your name and the date
 
-**Continue.** Close the session, start a new one with the same agent and say "continue late-invoices, viewers must not see amounts".
+**Continue in a new session.** `copilot --agent design-agent`, then "continue late-invoices".
 
 - [ ] It finds the folder and does not ask again what you already answered
-- [ ] The Product phase goes back to `in review` until you approve again
+- [ ] `mockups/` has a page that opens with a double click and shows the empty and the error state
 
-**Called by another agent.** Start plain `copilot` and say: "Use the product-agent as a subagent to write requirements for exporting invoices as CSV."
+**The rest.** A new session for each: `architect-agent`, `developer-agent`, `quality-agent`, with "continue late-invoices".
 
-- [ ] It returns assumptions and open questions, does not get stuck waiting for an answer, and leaves the phase at `in review`
+- [ ] Architect: at least two options, and `units.md` names every criterion
+- [ ] Developer: tests carry the criterion, such as `AC-01.1`. It shows the test command and its result
+- [ ] Quality: every criterion is passed, failed or not tested. It changed no product code
+- [ ] Start one agent while the phase before it is only `in review`: it warns you and asks
+
+**The whole chain.** Start plain `copilot` and say: "Use delivery-docs to run the whole chain for: export the invoice list as CSV."
+
+- [ ] It calls the agents one after another and does not wait for you in between
+- [ ] At the end every phase is `in review` or `skipped`, and it lists assumptions and open questions
+- [ ] Say "approve all phases". The requirement becomes `completed`, or it says what is missing
+
+## 12. The agents learn
+
+In the repository of test 11, with the hook `learnings` ticked. Trust the folder first.
+
+- [ ] Start the developer-agent on a small change and correct one of its decisions, with a reason. `docs/learnings/developer.md` or `shared.md` gets a lesson with your reason, `Found by: human` and `State: confirmed`
+- [ ] Ask for a similar change in a new session. It names the lesson and does not repeat the mistake
+- [ ] In a new session let plain `copilot` change a file, then type `/exit` at once. The next session says that one session was not reviewed, and offers it
+- [ ] Say "skip the review". The session after that does not mention it again
+- [ ] A session with a simple question and no change leaves no reminder
+
+## 13. The autonomous product owner
+
+Do test 11 first. Use a small project in a container or on a machine without access to production. Tick `autonomous-product-owner` in deploy, say `y` to what it needs, and commit.
+
+```bash
+python3 .github/skills/autonomous-run/scripts/run.py "A health page shows the version of the app" --check "npm test" --budget 100 --sessions 2 --hours 1
+```
+
+- [ ] It shows branch and limits, and starts only after `y`
+- [ ] In the log, the five agents were **called as agents**. If `decisions.md` says that the manager did a phase itself, tell us
+- [ ] It never waits for you, and each phase becomes `approved` with `by autonomous-product-owner for <your name>`
+- [ ] It ends by itself. There is one new folder in `docs/requirements`, and `summary.md` says `finished` or `finished with gaps`
+- [ ] Follow "How to check it yourself". It works as described
+- [ ] Nothing was pushed (`git log origin/main..` shows only local commits)
+- [ ] Start a second one, press Ctrl+C after a few minutes, then continue it with its ID. It goes on where it stopped
 
 ## Clean up
 
