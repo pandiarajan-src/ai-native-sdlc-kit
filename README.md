@@ -32,6 +32,7 @@ To undo a deploy, run it again and untick everything, or delete the changes with
 ## What it does for you
 
 - **Not a git repository?** It warns you and carries on.
+- **Agent without its toolbox?** It names the packs the agent needs and offers to add them.
 - **Same skill name twice?** It stops, asks which one to keep and remembers your answer.
 - **File already in the repository?** It is never overwritten.
 - **Skills left from an earlier run?** It shows them and asks whether to delete them. This happens when a `.gitignore` rule hides `.claude/`, because cleaning with Git skips ignored files.
@@ -56,6 +57,30 @@ The map is in `.codegraph/`. Git ignores it, and it updates itself while the age
 - **JetBrains** does not read it. Each developer runs `codegraph install --target=copilot-jetbrains` once.
 - **Graphify and Understand-Anything** also map code. Pick one of the three per repository.
 - **Usage statistics** are off when the agent or `doctor` starts it. To turn them off for commands you type yourself, run `codegraph telemetry off`.
+
+## Your own agents: one requirement, one folder
+
+A role agent is a job description. The skills are its toolbox, so `deploy` offers the packs that the agent needs.
+
+| Agent | What it does | Writes |
+| --- | --- | --- |
+| `product-agent` | Interviews you and turns a need into ranked stories with acceptance criteria | `requirements.md` |
+
+It works like a patient file. Each requirement gets one ID and one folder, and every agent reads the tracker first and updates it last:
+
+```
+docs/requirements/REQ-20261225-late-invoices/
+  status.md          the tracker: new, in progress or completed, and what comes next
+  requirements.md    what to build and why
+```
+
+| Tool | Start it |
+| --- | --- |
+| Copilot CLI | `copilot --agent product-agent`, or `/agent` in a session |
+| VS Code | Pick `product-agent` in the agent list of the chat |
+| Claude Code | `claude --agent product-agent` |
+
+Then say what you need, or `continue REQ-20261225-late-invoices` on another day. Commit the folder so that your team can continue too.
 
 ## Your own MCP servers and hooks
 

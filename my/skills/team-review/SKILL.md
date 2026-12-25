@@ -36,7 +36,7 @@ Check a change against the six team rules below. Report only. Do not edit code u
 
 ### R2 Change matches its spec or plan
 
-- **Find it.** Look at what the user or the pull request names, then in `openspec/changes/` (finished ones are in its `archive/` folder), `docs/superpowers/specs/` and `docs/superpowers/plans/`, then the linked issue. If several could fit, ask which one. Never pick one by guessing.
+- **Find it.** Look at what the user or the pull request names, then in `docs/requirements/`, `openspec/changes/` (finished ones are in its `archive/` folder), `docs/superpowers/specs/` and `docs/superpowers/plans/`, then the linked issue. If several could fit, ask which one. Never pick one by guessing.
 - **Compare both ways.** Every requirement and task must be in the code, unless the pull request says that it comes later, and every change in behaviour must be in the spec or plan. Report what is missing, different or extra.
 - **Check the validation.** Look for a report of an earlier validation against this spec or plan, such as one from `/openspec-verify-change`, in the pull request or this conversation. Every finding in it must be fixed in the current code. If there is no report, your own comparison is the validation: say so.
 - **No spec or plan found?** Mark R2 "not checked" and ask the user for it. If the user confirms that there is none, compare with the pull request description instead and write "no spec, checked against the description".

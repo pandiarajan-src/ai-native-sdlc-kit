@@ -1,4 +1,5 @@
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -266,6 +267,63 @@ def test_dry_run_changes_nothing(hub, repo):
     assert [p.name for p in repo.iterdir()] == [".git"]
 
 
+# --- packs that an own agent needs ---
+
+@pytest.fixture
+def needy(hub):
+    (hub / "my/agents/reviewer.md").write_text(
+        '---\nname: reviewer\ndescription: x\nmetadata:\n  needs: "my/skills/notes, my/skills/api-review"\n---\nhub\n')
+    return hub
+
+
+@pytest.mark.parametrize("reply, skills", [("", {"notes", "api-review"}), ("n", {"notes"})])
+def test_menu_offers_what_an_agent_needs(needy, repo, monkeypatch, capsys, reply, skills):
+    answer(monkeypatch, "2 3", "", reply, "y")
+    assert cli.main(["deploy", "claude", str(repo)]) == 0
+    assert "reviewer will not work well without: api-review." in capsys.readouterr().out
+    assert {p.name for p in (repo / ".claude/skills").iterdir()} == skills
+
+
+@pytest.mark.parametrize("harness", HARNESSES)
+def test_without_the_menu_it_only_warns(needy, repo, capsys, harness):
+    command = ["deploy", harness, str(repo), "--add", "my/agents/reviewer"]
+    assert cli.main(command) == 0
+    assert "--add my/skills/notes --add my/skills/api-review" in capsys.readouterr().out
+    assert cli.main([*command, "--add", "my/skills/notes", "--add", "my/skills/api-review"]) == 0
+    assert "will not work well" not in capsys.readouterr().out
+    agents_dir, suffix = HARNESSES[harness][3:]
+    assert (repo / agents_dir / f"reviewer{suffix}").read_text() == (needy / "my/agents/reviewer.md").read_text()
+
+
+def test_mistakes_in_an_agent_file_are_explained(needy, repo, capsys):
+    agent = needy / "my/agents/reviewer.md"
+    agent.write_text(agent.read_text().replace("my/skills/notes", "ponytale"))
+    assert cli.main(["deploy", "claude", str(repo), "--add", "my/agents/reviewer"]) == 1
+    assert "not in the hub: ponytale" in capsys.readouterr().err
+    agent.write_text("---\nname: reviewer\ndescription: Role: reviewer\n---\n")
+    assert cli.main(["deploy", "claude", str(repo), "--add", "my/skills/notes"]) == 1
+    assert "top of reviewer.md" in capsys.readouterr().err
+
+
+# --- the agents in this hub ---
+
+def skills_of(agent: Item) -> set[str]:
+    """The skills in the table under "## Skills" of an agent file."""
+    section = agent.source.read_text(encoding="utf-8").split("\n## Skills\n")[1].split("\n## ")[0]
+    return set(re.findall(r"^\| `([^`]+)`", section, re.MULTILINE))
+
+
+def test_agents_name_only_skills_from_the_packs_they_need():
+    items = load_packs() + load_mine()
+    assert clashes.find(items, {}, {}) == []
+    by_id = {item.id: item for item in items}
+    agents = [item for item in items if item.mine and item.agents]
+    assert "product-agent" in [agent.name for agent in agents]
+    for agent in agents:
+        assert skills_of(agent) <= {skill for id in agent.uses for skill in by_id[id].skills}
+        assert len(agent.source.read_text(encoding="utf-8")) < 30_000  # the most that Copilot accepts
+
+
 # --- a pack that is a tool instead of skills ---
 
 @pytest.fixture
@@ -431,3 +489,14 @@ def test_all_vendor_packs_and_a_clash(hub, repo, monkeypatch, harness):
     assert len(Target(repo).installed(load_packs(), harness)) == 10
     assert list(servers(repo)) == ["codegraph"]
     assert not (repo / "apm_modules").exists()
+
+
+@pytest.mark.network
+@pytest.mark.parametrize("harness", HARNESSES)
+def test_agents_can_start_every_skill_they_name(repo, harness):
+    agents = [item for item in load_mine() if item.agents]
+    adds = [arg for agent in agents for id in (agent.id, *agent.uses) for arg in ("--add", id)]
+    assert cli.main(["deploy", harness, str(repo), *adds]) == 0
+    for skill in set().union(*map(skills_of, agents)):
+        text = (repo / HARNESSES[harness][1] / skill / "SKILL.md").read_text(encoding="utf-8")
+        assert "disable-model-invocation: true" not in text.split("\n---")[0], f"only a person can start {skill}"
