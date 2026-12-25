@@ -25,7 +25,7 @@ Create a file only when its phase starts. Notes from research go into the same f
 2. **Without an ID:** look in `docs/requirements/` for a requirement about the same need. Found one: ask whether to continue it. None: create a new one.
 3. Read `status.md` completely, then the files your phase builds on.
 4. Compare the tracker with the files. If they disagree, the files win: correct the tracker and say so.
-5. Check that the phases yours builds on are `approved` or `skipped`. If one is not, say which one and ask whether to go on. When nobody can answer you, go on and write it down as an assumption.
+5. **Gate:** every phase above yours in the tracker must be `approved` or `skipped`. If one is not, stop: write nothing, name the phase and its state, and say what is missing. A person can open the gate right here: show them the summary of an `in review` file and ask for approval, or let them skip the phase with a reason. When called by another agent, return the blocked gate as your result.
 6. Set your own phase to `in progress` and the requirement to `in progress`, before the real work starts.
 
 **New requirement.** The ID is `REQ-<date as YYYYMMDD>-<two to four words>`, in lower case with hyphens. Take the date from the system. The words name the need, such as `late-invoices`, and never a solution. If the ID exists, use more specific words. A ticket number goes into `status.md`, not into the ID. Copy [status.md](templates/status.md) into the folder.

@@ -80,6 +80,8 @@ docs/requirements/REQ-20261225-late-invoices/
 | VS Code | Pick `product-agent` in the agent list of the chat |
 | Claude Code | `claude --agent product-agent` |
 
+An agent starts only when every earlier phase is approved by a person or skipped with a reason.
+
 Then say what you need, or `continue REQ-20261225-late-invoices` on another day. Commit the folder so that your team can continue too.
 
 ## Your own MCP servers and hooks
