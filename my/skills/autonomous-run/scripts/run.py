@@ -1,4 +1,4 @@
-"""Let the autonomous-product-owner work on one requirement until it is finished. Python 3.8+, no packages.
+"""Let the feature-builder work on one requirement until it is finished. Python 3.8+, no packages.
 
 Each session starts fresh and reads where the last one stopped. This script only starts sessions, enforces the
 limits, and compares "finished" with the files. All decisions are made by the agent.
@@ -16,7 +16,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 SKILL = Path(__file__).resolve().parent.parent
-AGENT = "autonomous-product-owner"
+AGENT = "feature-builder"
 PHASES = ("Product", "Design", "Architecture", "Development", "Quality")
 SECTIONS = ("What was built", "How to check it yourself", "Important decisions", "Proof", "Left for you")
 FINISHED, STOPPED, WRONG, GAPS = 0, 1, 2, 3   # exit codes

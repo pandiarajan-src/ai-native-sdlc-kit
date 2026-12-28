@@ -69,7 +69,7 @@ A role agent is a job description. The skills are its toolbox, so `deploy` offer
 | `architect-agent` | Compares options, models the domain and cuts the work into units | `architecture.md`, `units.md`, `docs/adr/` |
 | `developer-agent` | Builds one unit at a time with tests, fixes problems, scans old code | Code and unit tests |
 | `quality-agent` | Proves each criterion and target with integration, contract, security and load tests | `test-report.md` and tests |
-| `autonomous-product-owner` | Runs the five others alone until one requirement is finished | `summary.md`, `decisions.md` |
+| `feature-builder` | Runs the five others alone until one requirement is finished | `summary.md`, `decisions.md` |
 
 It works like a patient file. Each requirement gets one ID and one folder, and every agent reads the tracker first and updates it last:
 
@@ -113,14 +113,14 @@ docs/learnings/
 
 Commit `docs/learnings`, so that the whole team's agents learn. In a normal chat say "Use document-learnings to record what we learned".
 
-### Let them work alone: `autonomous-product-owner`
+### Let them work alone: `feature-builder`
 
 It is the site manager, and the five agents are the trades. You give the goal and the budget, and it builds **one requirement** from start to end without asking you. Then it stops.
 
 **1. Install it.** `deploy` offers the five agents and the packs they need. Commit the result.
 
 ```bash
-python3 aisdlc.py deploy github-copilot ~/code/shop     # tick autonomous-product-owner
+python3 aisdlc.py deploy github-copilot ~/code/shop     # tick feature-builder
 ```
 
 **2. Start it** in that repository, in a terminal. Open `copilot` there once before, sign in and trust the folder.
