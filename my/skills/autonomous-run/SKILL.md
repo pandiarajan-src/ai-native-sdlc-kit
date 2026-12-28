@@ -1,11 +1,11 @@
 ---
 name: autonomous-run
-description: How one requirement is built without a person, from mandate to final summary. Holds the runner command and the templates for the mandate, the decision log and the summary. Use when somebody wants an unattended, autonomous or overnight run, wants to continue or stop one, or when working as the autonomous-product-owner.
+description: How one requirement is built without a person, from mandate to final summary. Holds the runner command and the templates for the mandate, the decision log and the summary. Use when somebody wants an unattended, autonomous or overnight run, wants to continue or stop one, or when working as the feature-builder.
 ---
 
 # Autonomous run
 
-A run is a relay race. Each session carries the work a stretch, saves it in the requirement's folder and hands over. The **runner** starts the sessions and stops the race. The agent `autonomous-product-owner` runs in each one.
+A run is a relay race. Each session carries the work a stretch, saves it in the requirement's folder and hands over. The **runner** starts the sessions and stops the race. The agent `feature-builder` runs in each one.
 
 ```
 docs/requirements/REQ-20261225-csv-export/

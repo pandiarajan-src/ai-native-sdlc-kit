@@ -1,4 +1,4 @@
-"""The runner of the autonomous-product-owner, with a pretend Copilot that finishes, lies, crashes or gets stuck."""
+"""The runner of the feature-builder, with a pretend Copilot that finishes, lies, crashes or gets stuck."""
 import importlib.util
 import json
 import os
@@ -77,7 +77,7 @@ def repo(tmp_path, monkeypatch):
     repo, tools = tmp_path / "repo", tmp_path / "tools"
     (repo / ".github/agents").mkdir(parents=True)
     tools.mkdir()
-    (repo / ".github/agents/autonomous-product-owner.agent.md").write_text("x")
+    (repo / ".github/agents/feature-builder.agent.md").write_text("x")
     for command in (["init", "-q", "-b", "main"], ["config", "user.name", "Dana"], ["config", "user.email", "d@example.com"],
                     ["add", "."], ["commit", "-qm", "start"]):
         subprocess.run(["git", *command], cwd=repo, check=True)
@@ -120,7 +120,7 @@ def test_runs_until_finished_and_then_stops(runner, repo, capsys):
     for part in (GOAL, "It opens in Excel", "- Change prices", "Given by: Dana", ID):
         assert part in mandate
     args = calls(repo)[0]["args"]
-    assert args[args.index("--agent") + 1] == "autonomous-product-owner"
+    assert args[args.index("--agent") + 1] == "feature-builder"
     assert args[args.index("--max-ai-credits") + 1] == "50"
     assert "shell(git push)" in args and "--autopilot" in args and "--allow-all-paths" not in args
     assert int(calls(repo)[0]["wait"]) > 14000
